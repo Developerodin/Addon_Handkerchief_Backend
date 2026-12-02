@@ -65,6 +65,15 @@ export const FACTORY_SCREEN_KEYS = [
   'Fabric / Fabric analytics',
   'Fabric / Consumption report',
   'Fabric / Suppliers report',
+  'WHM / Stock',
+  'WHM / Inward',
+  'WHM / Orders',
+  'WHM / Requisitions',
+  'WHM / Pick and pack',
+  'WHM / Boxes',
+  'WHM / Dispatch',
+  'WHM / Billing',
+  'WHM / Returns',
 ];
 
 /** Fill a new Fabric screen from the Store or Reports grant it used to share. */

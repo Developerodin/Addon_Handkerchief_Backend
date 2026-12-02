@@ -7,6 +7,7 @@ import Process from './process.model.js';
 import Product from './product.model.js';
 import StyleCode from './styleCode.model.js';
 import StyleCodeCombo from './styleCodeCombo.model.js';
+import StyleCodePairs from './styleCodePairs.model.js';
 import FabricSupplier from './fabricSupplier.model.js';
 import FabricCatalog from './fabricCatalog.model.js';
 import ThreadSupplier from './threadSupplier.model.js';
@@ -51,6 +52,7 @@ export {
   Product,
   StyleCode,
   StyleCodeCombo,
+  StyleCodePairs,
   FabricSupplier,
   FabricCatalog,
   ThreadSupplier,

@@ -61,6 +61,22 @@ export const buildStyleCodePayload = (overrides = {}) => ({
   ...overrides,
 });
 
+/**
+ * Build a Style Code Pairs create payload.
+ * @param {Object} [options]
+ * @param {string[]} [options.styleCodeIds]
+ * @param {Object} [options.overrides]
+ */
+export const buildStyleCodePairsPayload = ({ styleCodeIds = [], overrides = {} } = {}) => ({
+  pairStyleCode: `PAIR-${suffix()}`,
+  eanCode: faker.random.alphaNumeric(13),
+  mrp: 599,
+  pack: 2,
+  status: 'active',
+  styleCodes: styleCodeIds,
+  ...overrides,
+});
+
 export const buildProductPayload = ({ categoryId, styleCodeId, processId, rawMaterialId, overrides = {} }) => ({
   name: `Product ${suffix()}`,
   softwareCode: `SW-${suffix()}`,

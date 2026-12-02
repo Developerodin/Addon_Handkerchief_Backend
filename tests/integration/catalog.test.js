@@ -12,6 +12,7 @@ import {
   buildProductPayload,
   buildRawMaterialPayload,
   buildStyleCodePayload,
+  buildStyleCodePairsPayload,
 } from '../fixtures/catalog.fixture';
 
 setupTestDB();
@@ -110,6 +111,31 @@ describe('Master Catalog API — sidebar modules', () => {
       updatePayload: { brand: 'Updated Brand' },
       searchTerm: payload.styleCode,
     });
+  });
+
+  test('Style Code Pairs: create, list, search, get, update, delete + bulk-import', async () => {
+    const styleA = await api.post('/v1/style-codes').set(authHeader).send(buildStyleCodePayload()).expect(httpStatus.CREATED);
+    const styleB = await api.post('/v1/style-codes').set(authHeader).send(buildStyleCodePayload()).expect(httpStatus.CREATED);
+    const payload = buildStyleCodePairsPayload({
+      styleCodeIds: [styleA.body.id, styleB.body.id, styleA.body.id],
+    });
+
+    await runFullCrudFlow({
+      basePath: '/v1/style-code-pairs',
+      createPayload: payload,
+      updatePayload: { eanCode: `EAN-${Date.now()}` },
+      searchTerm: payload.pairStyleCode,
+    });
+
+    const bulkPayload = buildStyleCodePairsPayload({
+      styleCodeIds: [styleA.body.id],
+    });
+    const bulkRes = await api
+      .post('/v1/style-code-pairs/bulk-import')
+      .set(authHeader)
+      .send({ items: [bulkPayload] })
+      .expect(httpStatus.OK);
+    expect(bulkRes.body.created + bulkRes.body.updated).toBeGreaterThanOrEqual(1);
   });
 
   test('Items: create with linked catalog data, list, search, get, update, delete', async () => {

@@ -9,6 +9,7 @@ import processRoute from './process.route.js';
 import productRoute from './product.route.js';
 import styleCodeRoute from './styleCode.route.js';
 import styleCodeComboRoute from './styleCodeCombo.route.js';
+import styleCodePairsRoute from './styleCodePairs.route.js';
 import fabricSupplierRoute from './fabricSupplier.route.js';
 import fabricCatalogRoute from './fabricCatalog.route.js';
 import threadSupplierRoute from './threadSupplier.route.js';
@@ -26,6 +27,7 @@ import factoryRoute from './factory.route.js';
 import commonRoute from './common.route.js';
 import helpSupportRoute from './helpSupport/index.js';
 import checkpointRoute from './checkpoint.route.js';
+import whmRoute from './whm/index.js';
 import config from '../../config/config.js';
 
 const router = express.Router();
@@ -66,6 +68,10 @@ const defaultRoutes = [
   {
     path: '/style-code-combos',
     route: styleCodeComboRoute,
+  },
+  {
+    path: '/style-code-pairs',
+    route: styleCodePairsRoute,
   },
   {
     path: '/fabric-suppliers',
@@ -130,6 +136,10 @@ const defaultRoutes = [
   {
     path: '/checkpoints',
     route: checkpointRoute,
+  },
+  {
+    path: '/whm',
+    route: whmRoute,
   },
   {
     path: '/',
