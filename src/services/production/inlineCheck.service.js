@@ -115,7 +115,7 @@ export const lookupInlineCheckBundle = async (query) => {
     const machine = await Machine.findOne({
       status: 'active',
       barcode: hemMachineBarcode,
-      $or: [{ machineType: 'horizontal-hemming' }, { floor: 'horizontal-hem', equipmentRole: 'machine' }],
+      $or: [{ machineType: 'horizontal-hemming' }, { floor: 'horizontal-hem' }],
     });
     if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Horizontal hemming machine not found');
     const remarks = `hemMachine=${machine.barcode}`;
@@ -136,20 +136,15 @@ export const lookupInlineCheckBundle = async (query) => {
  * Active horizontal-hemming machines for the inline-check console.
  */
 export const listInlineCheckMachines = async () => {
-  const byType = await Machine.find({ status: 'active', machineType: 'horizontal-hemming' })
-    .sort({ name: 1 })
+  const rows = await Machine.find({
+    status: 'active',
+    $or: [{ machineType: 'horizontal-hemming' }, { floor: 'horizontal-hem' }],
+  })
+    .sort({ equipmentRole: 1, name: 1 })
     .limit(200)
     .select('name code barcode machineType floor equipmentRole')
     .lean();
-  if (byType.length) {
-    return { results: byType.map((row) => ({ ...row, id: String(row._id || row.id) })) };
-  }
-  const fallback = await Machine.find({ status: 'active', floor: 'horizontal-hem', equipmentRole: 'machine' })
-    .sort({ name: 1 })
-    .limit(200)
-    .select('name code barcode machineType floor equipmentRole')
-    .lean();
-  return { results: fallback.map((row) => ({ ...row, id: String(row._id || row.id) })) };
+  return { results: rows.map((row) => ({ ...row, id: String(row._id || row.id) })) };
 };
 
 /**
@@ -170,7 +165,7 @@ export const recordInlineCheck = async (body, _params, user) => {
   const machine = await Machine.findOne({
     status: 'active',
     barcode: hemMachineBarcode,
-    $or: [{ machineType: 'horizontal-hemming' }, { floor: 'horizontal-hem', equipmentRole: 'machine' }],
+    $or: [{ machineType: 'horizontal-hemming' }, { floor: 'horizontal-hem' }],
   });
   if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Horizontal hemming machine not found');
 
