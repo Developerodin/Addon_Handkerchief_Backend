@@ -153,6 +153,7 @@ const packingListSchema = mongoose.Schema(
             batch: { type: String, default: '' },
             finishWidth: { type: Number, default: 0 },
             lotNumber: { type: String, default: '' },
+            lineId: { type: String, default: '' },
             size: { type: String, default: '' },
             extras: {
               type: [new mongoose.Schema({ label: { type: String, default: '' }, value: { type: String, default: '' } }, { _id: false })],

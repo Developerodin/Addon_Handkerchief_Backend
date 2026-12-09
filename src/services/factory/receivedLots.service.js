@@ -30,6 +30,22 @@ export async function saveReceivedLots(poId, body, user) {
   const previous = new Map((po.receivedLots || []).map((lot) => [lot.lotNumber, lot]));
   const lots = (body.lots || []).map((lot, index) => normalizeLot(po, lot, index, approved, previous));
   if (!lots.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Add at least one received lot');
+  const lotNames = lots.map((lot) => lot.lotNumber.trim().toLowerCase());
+  if (new Set(lotNames).size !== lotNames.length) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Each received lot needs its own lot number');
+  }
+  po.lines.forEach((line) => {
+    const received = lots.reduce(
+      (sum, lot) => sum + lot.lines.reduce((inner, row) => inner + (row.lineId === line.lineId ? row.receivedQuantity : 0), 0),
+      0
+    );
+    if (received > Number(line.quantity || 0) + 0.0001) {
+      throw new ApiError(
+        httpStatus.BAD_REQUEST,
+        `${line.fabricName || 'PO item'}: received ${received} m is more than ordered ${line.quantity} m`
+      );
+    }
+  });
   po.receivedLots = lots;
   const receivedByLine = new Map();
   lots.forEach((lot) => {
@@ -58,6 +74,9 @@ function normalizeLot(po, lot, index, approved, previous) {
   if (!lotNumber) throw new ApiError(httpStatus.BAD_REQUEST, `${label}: lot number is required`);
   if (!(Number(lot.grossWeight) > 0)) throw new ApiError(httpStatus.BAD_REQUEST, `${label}: gross weight must be greater than 0`);
   if (!(Number(lot.netWeight) > 0)) throw new ApiError(httpStatus.BAD_REQUEST, `${label}: net weight must be greater than 0`);
+  if (Number(lot.netWeight) > Number(lot.grossWeight)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, `${label}: net weight cannot be greater than gross weight`);
+  }
   const seen = new Set();
   const lines = (lot.lines || []).map((line) => {
     const poLine = po.lines.find((row) => row.lineId === line.lineId);

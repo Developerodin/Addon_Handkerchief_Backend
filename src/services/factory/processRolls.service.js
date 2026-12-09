@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import httpStatus from 'http-status';
 import ApiError from '../../utils/ApiError.js';
-import { FabricLot, FabricRoll, GoodsReceipt, PurchaseOrder } from '../../models/store.model.js';
+import { FabricLot, FabricRoll, GoodsReceipt, PurchaseOrder, VendorReturn } from '../../models/store.model.js';
 import { rollWasIssued, round3 } from './rollBalance.js';
 
 /**
@@ -77,6 +77,21 @@ async function processReceipt(po, fabricLot, lots, user) {
 }
 
 /**
+ * Fills return challans that were saved while the rolls were still 0 kg.
+ * @param {import('mongoose').Types.ObjectId | string} poId
+ */
+async function refreshChallanWeights(poId) {
+  const rows = await VendorReturn.find({ poId, weight: { $lte: 0 } });
+  for (const row of rows) {
+    const rolls = await FabricRoll.find({ barcode: { $in: row.rollBarcodes || [] } }).select('netWeight');
+    const weight = round3(rolls.reduce((sum, roll) => sum + (Number(roll.netWeight) || 0), 0));
+    if (!(weight > 0)) continue;
+    row.weight = weight;
+    await row.save();
+  }
+}
+
+/**
  * Creates the missing roll barcodes for each PO item on each received lot.
  * Existing barcodes for that item stay. Safe to call again.
  * @param {string} poId
@@ -90,7 +105,7 @@ export async function ensureProcessRolls(poId, user) {
   }
   const lots = (po.receivedLots || []).filter((lot) => lot.lotNumber && Number(lot.rolls) > 0);
   if (!lots.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Add received lot rolls before processing');
-  const missing = lots.find((lot) => (lot.lines || []).length > 1 && !(lot.lines || []).some((line) => Number(line.rolls) > 0));
+  const missing = lots.find((lot) => (lot.lines || []).length > 1 && (lot.lines || []).some((line) => !(Number(line.rolls) > 0)));
   if (missing) {
     throw new ApiError(httpStatus.BAD_REQUEST, `Lot ${missing.lotNumber}: enter received rolls on each PO item`);
   }
@@ -139,6 +154,7 @@ export async function ensureProcessRolls(poId, user) {
       }
     }
   }
+  await refreshChallanWeights(po.id);
   const rolls = await FabricRoll.find({ poId: po.id }).sort({ createdAt: 1 });
   return { created, rolls };
 }
@@ -174,12 +190,24 @@ export async function updateProcessRoll(rollId, body) {
  * @param {{ grossWeight?: number, netWeight?: number, qtyMeters?: number }} body
  */
 function applyReceived(roll, body) {
-  if (body.grossWeight != null) roll.grossWeight = round3(body.grossWeight);
-  if (body.netWeight != null) {
-    roll.netWeight = round3(body.netWeight);
-    roll.scaleWeight = roll.netWeight;
+  const gross = body.grossWeight != null ? round3(body.grossWeight) : Number(roll.grossWeight) || 0;
+  const net = body.netWeight != null ? round3(body.netWeight) : Number(roll.netWeight) || 0;
+  const meters = body.qtyMeters != null ? round3(body.qtyMeters) : Number(roll.qtyMeters) || 0;
+  if (!(gross > 0) || !(meters > 0)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Enter gross weight and metres');
   }
-  if (body.qtyMeters != null) roll.qtyMeters = round3(body.qtyMeters);
+  if (body.netWeight != null && !(net > 0)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Net weight must be greater than 0');
+  }
+  if (body.netWeight != null && net > gross) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Net weight cannot be greater than gross weight');
+  }
+  roll.grossWeight = gross;
+  if (body.netWeight != null) {
+    roll.netWeight = net;
+    roll.scaleWeight = net;
+  }
+  roll.qtyMeters = meters;
   roll.currentGrossWeight = Number(roll.grossWeight) || 0;
   roll.currentNetWeight = Number(roll.netWeight) || 0;
   roll.currentQtyMeters = Number(roll.qtyMeters) || 0;

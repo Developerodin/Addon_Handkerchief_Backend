@@ -104,6 +104,15 @@ const navigationSchema = Joi.object().keys({
   'Fabric / Fabric analytics': crudSchema,
   'Fabric / Consumption report': crudSchema,
   'Fabric / Suppliers report': crudSchema,
+  'WHM / Stock': crudSchema,
+  'WHM / Inward': crudSchema,
+  'WHM / Orders': crudSchema,
+  'WHM / Requisitions': crudSchema,
+  'WHM / Pick and pack': crudSchema,
+  'WHM / Boxes': crudSchema,
+  'WHM / Dispatch': crudSchema,
+  'WHM / Billing': crudSchema,
+  'WHM / Returns': crudSchema,
   'Help & Support': helpSupportSchema,
 });
 
