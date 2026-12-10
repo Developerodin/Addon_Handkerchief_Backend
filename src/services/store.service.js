@@ -336,7 +336,7 @@ export const rackOccupancy = async (rackCode) => {
  * @param {object | null} [user]
  */
 /**
- * Stores a QC-passed roll on a real rack. The rack is resolved from its code or barcode.
+ * Stores a weighed roll on a real rack. The rack is resolved from its code or barcode.
  */
 export const rackRoll = (body, _params, user) => placeRoll(body, user);
 

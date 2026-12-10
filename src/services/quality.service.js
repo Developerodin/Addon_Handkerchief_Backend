@@ -88,7 +88,7 @@ async function saveLotSample(po, lotNumber, remarks, passed, fabricLot) {
 }
 
 /**
- * Pass, reject, or hold one received lot. Pass approves every roll that was not already rejected.
+ * Pass, reject, or hold one received lot. Pass and reject skip rolls whose net weight is not above 0.
  * @param {{ poId?: string, lotNumber?: string, action?: string, passed?: boolean | string, remarks?: string }} body
  * @param {object | null} [user]
  */
@@ -110,7 +110,7 @@ export const decideReceivedLot = async (body, user) => {
   po.markModified('receivedLots');
   await po.save();
 
-  const open = { poId: po.id, receivedLotNumber: lotNumber, status: { $nin: CLOSED_ROLL } };
+  const open = { poId: po.id, receivedLotNumber: lotNumber, status: { $nin: CLOSED_ROLL }, netWeight: { $gt: 0 } };
   if (action === 'pass') {
     await FabricRoll.updateMany({ ...open, qcStatus: { $ne: 'rejected' } }, { qcStatus: 'passed' });
   } else if (action === 'reject') {
@@ -132,19 +132,24 @@ async function findOrderRoll(body) {
     $or: [{ barcode }, { rollCode: barcode }],
   });
   if (!roll) throw new ApiError(httpStatus.NOT_FOUND, 'Roll not found on this order');
+  if (!(Number(roll.netWeight) > 0)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Net weight must be greater than 0');
+  }
   return roll;
 }
 
 /**
- * Records the latest pass or reject for one roll. The received lot is left unchanged.
+ * Records who passed or rejected one scanned roll. A lot pass does not write this row.
  * @param {import('mongoose').Document} roll
  * @param {string} poId
  * @param {string} remarks
  * @param {boolean} passed
+ * @param {object | null} [user]
  */
-async function saveRollSample(roll, poId, remarks, passed) {
+async function saveRollSample(roll, poId, remarks, passed, user) {
   const eventId = `fabric-qc-roll:${roll.id}`;
-  await QualityResult.findOneAndUpdate(
+  const actor = actorOf(user);
+  return QualityResult.findOneAndUpdate(
     { eventId },
     {
       eventId,
@@ -155,16 +160,33 @@ async function saveRollSample(roll, poId, remarks, passed) {
       rollBarcode: roll.barcode,
       remarks,
       passed,
+      inspectedBy: actor.userName,
+      passedBy: passed ? actor.userName : '',
     },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, new: true, setDefaultsOnInsert: true, timestamps: true }
   );
+}
+
+/**
+ * Roll payload plus the manual check, so the Roll QC list can show the checker.
+ * @param {import('mongoose').Document} roll
+ * @param {import('mongoose').Document} sample
+ */
+function rollWithManualCheck(roll, sample) {
+  return {
+    ...roll.toJSON(),
+    manualQc: true,
+    qcCheckedBy: sample?.inspectedBy || '',
+    qcCheckedAt: sample?.updatedAt || sample?.createdAt || null,
+  };
 }
 
 /**
  * Passes one scanned roll. The lot stays pending until pass, reject, or hold.
  * @param {{ poId?: string, barcode?: string, remarks?: string }} body
+ * @param {object | null} [user]
  */
-export const passQcRoll = async (body) => {
+export const passQcRoll = async (body, user) => {
   const roll = await findOrderRoll(body);
   if (CLOSED_ROLL.includes(roll.status)) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'This roll can no longer be passed');
@@ -176,23 +198,24 @@ export const passQcRoll = async (body) => {
     roll.qcStatus = 'passed';
     await roll.save();
   }
-  await saveRollSample(roll, body.poId, String(body.remarks || '').trim(), true);
-  return roll;
+  const sample = await saveRollSample(roll, body.poId, String(body.remarks || '').trim(), true, user);
+  return rollWithManualCheck(roll, sample);
 };
 
 /**
  * Rejects one scanned roll. The lot stays pending until pass, reject, or hold.
  * @param {{ poId?: string, barcode?: string, remarks?: string }} body
+ * @param {object | null} [user]
  */
-export const rejectQcRoll = async (body) => {
+export const rejectQcRoll = async (body, user) => {
   const roll = await findOrderRoll(body);
   if (CLOSED_ROLL.includes(roll.status)) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'This roll can no longer be rejected');
   }
   roll.qcStatus = 'rejected';
   await roll.save();
-  await saveRollSample(roll, body.poId, String(body.remarks || '').trim(), false);
-  return roll;
+  const sample = await saveRollSample(roll, body.poId, String(body.remarks || '').trim(), false, user);
+  return rollWithManualCheck(roll, sample);
 };
 
 /**
@@ -203,7 +226,26 @@ export const getFabricQcOrder = async (poId) => {
   const order = await PurchaseOrder.findById(poId);
   if (!order) throw new ApiError(httpStatus.NOT_FOUND, 'Purchase order not found');
   const rolls = await FabricRoll.find({ poId: order.id }).sort({ rollCode: 1 }).limit(500);
-  return { order, rolls };
+  const checks = await QualityResult.find({
+    orderId: String(order.id),
+    kind: 'fabric-sample',
+    eventId: { $regex: /^fabric-qc-roll:/ },
+  });
+  const byBarcode = new Map(checks.map((row) => [row.rollBarcode, row]));
+  return {
+    order,
+    rolls: rolls.map((roll) => {
+      const check = byBarcode.get(roll.barcode);
+      const json = roll.toJSON();
+      if (!check) return json;
+      return {
+        ...json,
+        manualQc: true,
+        qcCheckedBy: check.inspectedBy || '',
+        qcCheckedAt: check.updatedAt || check.createdAt || null,
+      };
+    }),
+  };
 };
 
 /**

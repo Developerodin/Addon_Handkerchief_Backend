@@ -32,7 +32,8 @@ export async function findRack(key) {
 }
 
 /**
- * Puts a QC-passed roll on a rack. Scan can be the roll barcode or the roll code.
+ * Puts a weighed roll on a rack. Scan can be the roll barcode or the roll code.
+ * Any QC status is allowed. Net weight must be greater than 0.
  * @param {{ rollBarcode?: string, rackCode?: string, eventId?: string }} body
  * @param {object | null} [user]
  */
@@ -44,8 +45,8 @@ export const placeRoll = async (body, user) => {
   const scanned = String(body.rollBarcode || '').trim();
   const roll = await FabricRoll.findOne({ $or: [{ barcode: scanned }, { rollCode: scanned }] });
   if (!roll) throw new ApiError(httpStatus.NOT_FOUND, 'Roll not found');
-  if (roll.qcStatus !== 'passed') {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'Only a QC-passed roll can be stored');
+  if (!(Number(roll.netWeight) > 0)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Net weight must be greater than 0');
   }
   const rack = await findRack(body.rackCode);
   if (!rack) throw new ApiError(httpStatus.NOT_FOUND, 'Rack not found. Scan a rack barcode that exists.');
