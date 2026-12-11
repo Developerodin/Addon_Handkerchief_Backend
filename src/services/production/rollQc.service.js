@@ -4,6 +4,7 @@ import { CutPiece, ProductionOrder } from '../../models/production.model.js';
 import { FabricRoll, StockMovement } from '../../models/store.model.js';
 import { actorOf, writeOrderLog } from '../orderLog.service.js';
 import { completedRollsFromLogs } from './floorCompleted.js';
+import { rackOfType } from './bundleFloor.js';
 
 const OPEN = new Set(['released', 'in-progress', 'amended']);
 const ISSUED = new Set(['issued', 'on-floor']);
@@ -33,7 +34,7 @@ const latestIssues = async () => {
 };
 
 /**
- * Issued rolls still waiting for a production pass or reject, plus today's counts.
+ * Issued rolls waiting for a production rack, rolls on that rack waiting for QC, and today's counts.
  */
 export const upcomingRollQc = async () => {
   const latest = await latestIssues();
@@ -53,6 +54,7 @@ export const upcomingRollQc = async () => {
   const cutSet = new Set(cutRolls.filter(Boolean));
   const orderById = new Map(orders.map((order) => [String(order.id), order]));
   const results = [];
+  const issued = [];
   const rejected = [];
   for (const [barcode, issue] of latest) {
     const roll = rollByCode.get(barcode);
@@ -62,11 +64,15 @@ export const upcomingRollQc = async () => {
       (row) => row.entityId === barcode && new Date(row.createdAt).getTime() > new Date(issue.createdAt).getTime()
     );
     if (sentBack) continue;
+    const line = (order.lines || []).find((item) => String(item._id || item.id) === String(issue.lineId));
     const row = {
       rollBarcode: barcode,
       rollCode: roll.rollCode || '',
       orderId: String(order.id),
       orderNumber: order.orderNumber || '',
+      lineId: issue.lineId || '',
+      factoryCode: line?.factoryCode || '',
+      articleName: line?.articleName || '',
       fabricName: issue.fabricName || roll.fabricName || '',
       qtyMeters: Number(issue.qtyMeters) || Number(roll.qtyMeters) || 0,
       issuedAt: issue.createdAt,
@@ -74,20 +80,25 @@ export const upcomingRollQc = async () => {
       floorQcBy: roll.floorQcBy || '',
       floorQcAt: roll.floorQcAt || null,
       floorQcRemarks: roll.floorQcRemarks || '',
+      productionRackCode: roll.productionRackCode || '',
     };
     if (roll.floorQcStatus === 'rejected') {
       if (rejected.length < 200) rejected.push(row);
-    } else if (roll.floorQcStatus !== 'passed' && results.length < 200) {
+    } else if (roll.floorQcStatus !== 'passed' && row.productionRackCode && results.length < 200) {
       results.push(row);
+    } else if (roll.floorQcStatus !== 'passed' && !row.productionRackCode && issued.length < 200) {
+      issued.push(row);
     }
   }
   const completed = await completedRollsFromLogs(['roll-valid', 'roll-not-valid']);
   return {
     results,
+    issued,
     rejected,
     completed,
     counts: {
       waiting: results.length,
+      issued: issued.length,
       rejected: rejected.length,
       passedToday,
       rejectedToday,
@@ -145,7 +156,45 @@ const decisionPayload = (roll, order) => ({
   floorQcBy: roll.floorQcBy || '',
   floorQcAt: roll.floorQcAt || null,
   floorQcRemarks: roll.floorQcRemarks || '',
+  productionRackCode: roll.productionRackCode || '',
 });
+
+/**
+ * Puts one issued roll on a floor-roll rack. QC picks it off that rack later.
+ * @param {{ rollBarcode?: string, rackCode?: string }} body
+ * @param {object} [_params]
+ * @param {object | null} [user]
+ */
+export const placeIssuedRoll = async (body, _params, user) => {
+  const { roll, issue, order } = await loadIssuedRoll(String(body.rollBarcode || '').trim(), body.orderId);
+  if (roll.floorQcStatus === 'rejected') {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'A roll marked not valid cannot go on a production rack');
+  }
+  if (roll.floorQcStatus === 'passed') {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'This roll is already marked valid for production');
+  }
+  const rack = await rackOfType(body.rackCode, 'floor-roll', 'This rack is not for rolls');
+  if (roll.productionRackCode === rack.code) {
+    return { ...decisionPayload(roll, order), alreadyThere: true, rackName: rack.name || '' };
+  }
+  const fromRack = roll.productionRackCode || '';
+  roll.productionRackCode = rack.code;
+  await roll.save();
+  await writeOrderLog(
+    {
+      action: 'roll-racked',
+      orderId: order.id,
+      entityType: 'roll',
+      entityCode: roll.barcode,
+      quantity: Number(issue.qtyMeters) || Number(roll.qtyMeters) || 1,
+      fromLocation: fromRack,
+      toLocation: rack.code,
+      remarks: '',
+    },
+    user
+  );
+  return { ...decisionPayload(roll, order), alreadyThere: false, rackName: rack.name || '' };
+};
 
 /**
  * Passes or rejects one issued roll. A pass is what vertical cutting will accept.
@@ -164,11 +213,16 @@ const decide = async (body, _params, user, passed) => {
   if (!passed && roll.floorQcStatus === 'passed') {
     throw new ApiError(httpStatus.BAD_REQUEST, 'This roll is already marked valid for production');
   }
+  if (!roll.productionRackCode) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Put this roll on a production rack first');
+  }
   const actor = actorOf(user);
+  const fromRack = roll.productionRackCode;
   roll.floorQcStatus = passed ? 'passed' : 'rejected';
   roll.floorQcBy = actor.userName || actor.userId || '';
   roll.floorQcAt = new Date();
   roll.floorQcRemarks = String(body.remarks || '').trim().slice(0, 500);
+  roll.productionRackCode = '';
   await roll.save();
   await writeOrderLog(
     {
@@ -177,7 +231,7 @@ const decide = async (body, _params, user, passed) => {
       entityType: 'roll',
       entityCode: roll.barcode,
       quantity: Number(issue.qtyMeters) || Number(roll.qtyMeters) || 1,
-      fromLocation: 'roll-validity',
+      fromLocation: fromRack,
       toLocation: passed ? 'vertical-cut' : 'not-valid',
       remarks: roll.floorQcRemarks,
     },

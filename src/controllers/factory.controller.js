@@ -110,6 +110,7 @@ export const receiveBundle = send(production.receiveBundle, httpStatus.CREATED);
 export const cutRoll = send(verticalCut.cutRoll, httpStatus.CREATED);
 export const passRollQc = send(rollQc.passRollQc);
 export const rejectRollQc = send(rollQc.rejectRollQc);
+export const placeIssuedRoll = send(rollQc.placeIssuedRoll);
 export const placeCutPieces = send(verticalCut.placePieces);
 export const startSelvage = send(selvage.startSelvage);
 export const placeSelvage = send(selvage.placeSelvage);

@@ -225,6 +225,8 @@ const fabricRollSchema = mongoose.Schema(
     floorQcBy: { type: String, default: '' },
     floorQcAt: { type: Date },
     floorQcRemarks: { type: String, default: '' },
+    /** Production rack this issued roll sits on until QC picks it onto the floor. */
+    productionRackCode: { type: String, default: '', trim: true, uppercase: true },
     status: {
       type: String,
       enum: ['received', 'stored', 'qc-passed', 'lot-held', 'issued', 'on-floor', 'cut', 'returned', 'returned-to-vendor'],

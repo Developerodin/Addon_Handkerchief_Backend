@@ -310,6 +310,7 @@ router.post('/production/orders/:orderId/transfer', ...screens('create', FLOOR_S
 router.post('/production/completions', ...screens('create', FLOOR_SCREENS), factory.completeStage);
 router.post('/production/bundles/receive', ...screens('create', FLOOR_SCREENS), factory.receiveBundle);
 router.get('/production/roll-qc/upcoming', ...screens('read', [ROLL_QC, FLOOR]), factory.upcomingRollQc);
+router.post('/production/roll-qc/place', ...screens('create', [ROLL_QC, FLOOR]), factory.placeIssuedRoll);
 router.post('/production/roll-qc/pass', ...screens('create', [ROLL_QC, FLOOR]), factory.passRollQc);
 router.post('/production/roll-qc/reject', ...screens('create', [ROLL_QC, FLOOR]), factory.rejectRollQc);
 router.get('/production/cuts/upcoming', ...screens('read', FLOOR_SCREENS), factory.upcomingCuts);

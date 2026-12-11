@@ -11,6 +11,7 @@ import { PRODUCTION_STOCK_TYPES } from '../src/models/productionRack.model.js';
 dotenv.config();
 
 const FLOORS = [
+  { floor: 'roll-validity', label: 'Roll validity', code: 'RQV', stockType: 'floor-roll' },
   { floor: 'vertical-cut', label: 'Vertical cutting', code: 'VTC', stockType: 'pieces' },
   { floor: 'selvage', label: 'Selvage cutting', code: 'SEL', stockType: 'pieces' },
   { floor: 'half-moon', label: 'Half moon cutting', code: 'HM', stockType: 'pieces' },

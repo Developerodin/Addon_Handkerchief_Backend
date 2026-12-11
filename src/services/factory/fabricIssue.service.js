@@ -502,17 +502,18 @@ async function liveMetres(order) {
 /**
  * Issued rolls, issued kilograms, and metres still on the bill of material.
  * @param {object} order JSON order
- * @param {{ rolls?: number, weightKg?: number }} stats
+ * @param {{ rolls?: number, weightKg?: number, issuedMetres?: number }} stats
  * @param {number} metres
  */
 function fabricIssueSummary(order, stats, metres) {
   const lines = order.lines || [];
   const rolls = Number(stats.rolls) || 0;
   const weightKg = Math.round((Number(stats.weightKg) || 0) * 100) / 100;
+  const issuedMetres = Math.round((Number(stats.issuedMetres) || 0) * 1000) / 1000;
   let status = 'not-issued';
   if (lines.length > 0 && lines.every((line) => line.fabricIssueStatus === 'completed')) status = 'all-issued';
   else if (rolls > 0 || lines.some((line) => line.fabricIssueStatus === 'completed')) status = 'in-progress';
-  return { status, rolls, weightKg, requiredMetres: metres };
+  return { status, rolls, weightKg, requiredMetres: metres, issuedMetres };
 }
 
 /**
@@ -529,6 +530,7 @@ export async function attachFabricIssue(docs) {
             _id: '$orderId',
             rolls: { $sum: 1 },
             weightKg: { $sum: { $ifNull: ['$netWeight', 0] } },
+            issuedMetres: { $sum: { $ifNull: ['$qtyMeters', 0] } },
           },
         },
       ])
