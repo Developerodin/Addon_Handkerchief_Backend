@@ -218,7 +218,7 @@ describe('Factory flow', () => {
       .send({ orderId: order.body.id, rollBarcode: barcode, machineBarcode: 'MC-CUT-1' })
       .expect(httpStatus.BAD_REQUEST);
 
-    await FabricRoll.updateOne({ barcode }, { status: 'issued' });
+    await FabricRoll.updateOne({ barcode }, { status: 'issued', floorQcStatus: 'passed' });
     await StockMovement.create({
       entityType: 'roll',
       entityId: barcode,
@@ -634,6 +634,7 @@ describe('Factory flow', () => {
         .expect(httpStatus.BAD_REQUEST);
 
       roll.status = 'issued';
+      roll.floorQcStatus = 'passed';
       await roll.save();
       await StockMovement.create({
         entityType: 'roll',

@@ -10,6 +10,7 @@ import * as grn from '../services/factory/grn.service.js';
 import * as vendorReturns from '../services/factory/vendorReturn.service.js';
 import * as production from '../services/production.service.js';
 import * as verticalCut from '../services/production/verticalCut.service.js';
+import * as rollQc from '../services/production/rollQc.service.js';
 import * as selvage from '../services/production/selvage.service.js';
 import * as halfMoon from '../services/production/halfMoon.service.js';
 import * as verticalHem from '../services/production/verticalHem.service.js';
@@ -107,6 +108,8 @@ export const completeStage = send(production.completeStage, httpStatus.CREATED);
 export const transferBundle = send((body, params, user) => production.transferBundle(params.orderId, body, user), httpStatus.CREATED);
 export const receiveBundle = send(production.receiveBundle, httpStatus.CREATED);
 export const cutRoll = send(verticalCut.cutRoll, httpStatus.CREATED);
+export const passRollQc = send(rollQc.passRollQc);
+export const rejectRollQc = send(rollQc.rejectRollQc);
 export const placeCutPieces = send(verticalCut.placePieces);
 export const startSelvage = send(selvage.startSelvage);
 export const placeSelvage = send(selvage.placeSelvage);
@@ -191,6 +194,7 @@ const sendQuery = (work) =>
   });
 
 export const upcomingCuts = sendQuery(() => verticalCut.upcomingCuts());
+export const upcomingRollQc = sendQuery(() => rollQc.upcomingRollQc());
 export const upcomingSelvage = sendQuery(() => selvage.upcomingSelvage());
 export const upcomingHalfMoon = sendQuery(() => halfMoon.upcomingHalfMoon());
 export const upcomingVerticalHem = sendQuery(() => verticalHem.upcomingVerticalHem());

@@ -51,6 +51,7 @@ const navigationSchema = Joi.object().keys({
   'Store / Racks and issue': crudSchema,
   'Production / Orders': crudSchema,
   'Production / Floor': crudSchema,
+  'Production / Roll validity': crudSchema,
   'Production / Vertical cutting': crudSchema,
   'Production / Cut': crudSchema,
   'Production / Selvage cutting': crudSchema,

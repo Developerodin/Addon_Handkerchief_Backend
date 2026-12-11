@@ -311,7 +311,12 @@ export const rollsOnRack = async (rackCode) => {
       lastAt: log?.at || movement?.createdAt || null,
     };
   });
-  const historyRows = await StockMovement.find({ entityType: 'roll', toLocation: rackCode }).sort({ createdAt: -1 }).limit(40);
+  const historyRows = await StockMovement.find({
+    entityType: 'roll',
+    $or: [{ toLocation: rackCode }, { kind: 'relocate', fromLocation: rackCode }],
+  })
+    .sort({ createdAt: -1 })
+    .limit(40);
   const history = historyRows.map((row) => ({
     id: String(row._id),
     barcode: row.entityId,

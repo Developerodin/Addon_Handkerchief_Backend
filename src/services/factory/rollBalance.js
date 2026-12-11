@@ -147,6 +147,10 @@ export async function issueWholeBalance(roll, movement, user, session) {
   roll.currentNetWeight = 0;
   roll.currentQtyMeters = 0;
   roll.status = 'issued';
+  roll.floorQcStatus = 'pending';
+  roll.floorQcBy = '';
+  roll.floorQcAt = null;
+  roll.floorQcRemarks = '';
   await roll.save();
   await noteFabricStockChange(roll.fabricId);
   return saved;
@@ -173,6 +177,10 @@ export async function returnRollBalance(roll, body, user) {
   roll.currentNetWeight = leftover.net;
   roll.currentQtyMeters = leftover.meters;
   roll.status = 'stored';
+  roll.floorQcStatus = 'pending';
+  roll.floorQcBy = '';
+  roll.floorQcAt = null;
+  roll.floorQcRemarks = '';
   await roll.save();
   await noteFabricStockChange(roll.fabricId);
   const movement = await StockMovement.create({

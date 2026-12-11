@@ -220,6 +220,11 @@ const fabricRollSchema = mongoose.Schema(
     rate: { type: Number, default: 0 },
     gstPercent: { type: Number, default: 0 },
     qcStatus: { type: String, enum: ['pending', 'passed', 'rejected', 'held'], default: 'pending' },
+    /** Valid or not valid before the roll enters production. Separate from fabric Roll QC. */
+    floorQcStatus: { type: String, enum: ['pending', 'passed', 'rejected'], default: 'pending' },
+    floorQcBy: { type: String, default: '' },
+    floorQcAt: { type: Date },
+    floorQcRemarks: { type: String, default: '' },
     status: {
       type: String,
       enum: ['received', 'stored', 'qc-passed', 'lot-held', 'issued', 'on-floor', 'cut', 'returned', 'returned-to-vendor'],

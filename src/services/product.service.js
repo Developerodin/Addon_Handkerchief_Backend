@@ -7,6 +7,8 @@ import { publishItemDefinition } from './catalogPublish.service.js';
 
 const MATERIAL_ROLES = new Set(['sewing-thread', 'embroidery-thread', 'packing']);
 
+const escapeRegex = (value) => String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
  * Pull a Mongo id string out of a raw id, populated doc, or { id/_id } object.
  * @param {unknown} value

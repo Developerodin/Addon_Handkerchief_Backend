@@ -27,6 +27,7 @@ export const accessPreset = (name) => {
     },
     qc: {
       'Quality / Fabric QC': write,
+      'Production / Roll validity': write,
       'Quality / Floor checks': write,
       'Quality / Grades': read,
     },

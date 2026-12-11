@@ -33,6 +33,7 @@ export async function findRack(key) {
 
 /**
  * Puts a weighed roll on a rack. Scan can be the roll barcode or the roll code.
+ * A roll already on another rack is recorded as a relocate from that rack.
  * Any QC status is allowed. Net weight must be greater than 0.
  * @param {{ rollBarcode?: string, rackCode?: string, eventId?: string }} body
  * @param {object | null} [user]
@@ -54,11 +55,12 @@ export const placeRoll = async (body, user) => {
   if (fromLocation === rack.code) {
     return { rackCode: rack.code, rollBarcode: roll.barcode, alreadyThere: true };
   }
+  const relocating = Boolean(fromLocation);
   const movement = await StockMovement.create({
     eventId: body.eventId,
     entityType: 'roll',
     entityId: roll.barcode,
-    kind: 'rack',
+    kind: relocating ? 'relocate' : 'rack',
     fromLocation,
     toLocation: rack.code,
     quantity: 1,
@@ -68,16 +70,24 @@ export const placeRoll = async (body, user) => {
   await noteFabricStockChange(roll.fabricId);
   await writeOrderLog(
     {
-      action: 'rack',
+      action: relocating ? 'relocate' : 'rack',
       entityType: 'roll',
       entityCode: roll.barcode,
       fromLocation,
       toLocation: rack.code,
       quantity: 1,
+      remarks: relocating ? `Relocated from ${fromLocation} to ${rack.code}` : '',
     },
     user
   );
-  return { rackCode: rack.code, rollBarcode: roll.barcode, rollCode: roll.rollCode || '' };
+  return {
+    rackCode: rack.code,
+    rollBarcode: roll.barcode,
+    rollCode: roll.rollCode || '',
+    relocated: relocating,
+    fromRack: fromLocation,
+    movementId: String(movement._id),
+  };
 };
 
 /**

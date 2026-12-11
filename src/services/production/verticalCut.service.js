@@ -142,6 +142,7 @@ export const upcomingCuts = async () => {
     const roll = rollByCode.get(barcode);
     const order = orderById.get(String(issue.orderId));
     if (!roll || !order || !OPEN.has(order.status) || cutSet.has(barcode)) continue;
+    if (roll.floorQcStatus !== 'passed') continue;
     const sentBack = returns.some(
       (row) => row.entityId === barcode && new Date(row.createdAt).getTime() > new Date(issue.createdAt).getTime()
     );
@@ -186,6 +187,9 @@ export const cutRoll = async (body, _params, user) => {
   if (!roll) throw new ApiError(httpStatus.NOT_FOUND, 'Roll not found');
   if (!ISSUED.has(roll.status)) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'This roll is not issued to that order');
+  }
+  if (roll.floorQcStatus !== 'passed') {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'This roll is not marked valid for production');
   }
   const issue = await openIssue(roll.barcode, order.id);
   if (!issue) throw new ApiError(httpStatus.BAD_REQUEST, 'This roll is not issued to that order');

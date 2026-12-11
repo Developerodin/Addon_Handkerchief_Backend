@@ -11,6 +11,7 @@ import StorageRack from '../src/models/storageRack.model.js';
 import { FabricLot, FabricRoll, GoodsReceipt, PurchaseOrder } from '../src/models/store.model.js';
 import { createDraft, releaseDraft } from '../src/services/production/orderRaise.service.js';
 import { issueFabricRoll, bypassFabricIssueForOrder } from '../src/services/factory/fabricIssue.service.js';
+import { passRollQc } from '../src/services/production/rollQc.service.js';
 import { placeRoll } from '../src/services/factory/rackSlots.service.js';
 import { upcomingCuts } from '../src/services/production/verticalCut.service.js';
 import { nextCode } from '../src/services/factory/ids.js';
@@ -180,6 +181,7 @@ async function main() {
         null
       );
       issued.push({ barcode, metres: movement.qtyMeters });
+      await passRollQc({ orderId: String(released.id), rollBarcode: barcode }, {}, null);
     }
     await bypassFabricIssueForOrder(String(released.id), null);
 

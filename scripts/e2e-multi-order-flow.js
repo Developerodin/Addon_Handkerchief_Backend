@@ -15,6 +15,7 @@ import { FabricLot, FabricRoll, GoodsReceipt, PurchaseOrder } from '../src/model
 import { ProductionOrder, PieceBundle } from '../src/models/production.model.js';
 import { createDraft, releaseDraft } from '../src/services/production/orderRaise.service.js';
 import { issueFabricRoll, bypassFabricIssueForOrder } from '../src/services/factory/fabricIssue.service.js';
+import { passRollQc } from '../src/services/production/rollQc.service.js';
 import { placeRoll } from '../src/services/factory/rackSlots.service.js';
 import { nextCode } from '../src/services/factory/ids.js';
 import * as verticalCut from '../src/services/production/verticalCut.service.js';
@@ -293,6 +294,7 @@ async function createReleasedOrder(factoryCode, quantity, note) {
     },
     null
   );
+  await passRollQc({ orderId: String(released.id), rollBarcode }, {}, null);
   await bypassFabricIssueForOrder(String(released.id), null);
   const fresh = await ProductionOrder.findById(released.id);
   return { order: fresh, rollBarcode, product };

@@ -8,6 +8,7 @@ const OFF_RACK = new Set(['', 'floor', 'vendor', 'dispatched']);
 
 const MOVE_TITLES = {
   rack: 'Stored in rack',
+  relocate: 'Relocated',
   unallocate: 'Unallocated from rack',
   issue: 'Issued',
   return: 'Returned from floor',
@@ -126,21 +127,27 @@ function buildTimeline(source) {
 
   movements.forEach((row) => {
     const onRack = row.toLocation && !OFF_RACK.has(row.toLocation);
+    const relocated = row.kind === 'relocate' && row.fromLocation && row.toLocation;
     events.push({
       id: String(row._id),
       at: row.createdAt,
-      title: moveTitle(row.kind),
-      details: {
-        'Storage location': row.toLocation || '',
-        From: row.fromLocation || '',
-        'Stored status': onRack ? 'Yes' : 'No',
-        ...balanceDetails(row),
-      },
+      title: relocated ? `Relocated from ${row.fromLocation} to ${row.toLocation}` : moveTitle(row.kind),
+      details: relocated
+        ? {
+            'From rack': row.fromLocation,
+            'To rack': row.toLocation,
+          }
+        : {
+            'Storage location': row.toLocation || '',
+            From: row.fromLocation || '',
+            'Stored status': onRack ? 'Yes' : 'No',
+            ...balanceDetails(row),
+          },
     });
   });
 
   logs.forEach((log) => {
-    if (log.action === 'rack') return;
+    if (log.action === 'rack' || log.action === 'relocate') return;
     events.push({
       id: `log-${log.id || log._id}`,
       at: log.at,

@@ -22,6 +22,7 @@ const RECEIPT = 'Store / Receipt';
 const RACKS = 'Store / Racks and issue';
 const ORDERS = 'Production / Orders';
 const FLOOR = 'Production / Floor';
+const ROLL_QC = 'Production / Roll validity';
 const FLOOR_SCREENS = [
   FLOOR,
   'Production / Vertical cutting',
@@ -308,6 +309,9 @@ router.post(
 router.post('/production/orders/:orderId/transfer', ...screens('create', FLOOR_SCREENS), factory.transferBundle);
 router.post('/production/completions', ...screens('create', FLOOR_SCREENS), factory.completeStage);
 router.post('/production/bundles/receive', ...screens('create', FLOOR_SCREENS), factory.receiveBundle);
+router.get('/production/roll-qc/upcoming', ...screens('read', [ROLL_QC, FLOOR]), factory.upcomingRollQc);
+router.post('/production/roll-qc/pass', ...screens('create', [ROLL_QC, FLOOR]), factory.passRollQc);
+router.post('/production/roll-qc/reject', ...screens('create', [ROLL_QC, FLOOR]), factory.rejectRollQc);
 router.get('/production/cuts/upcoming', ...screens('read', FLOOR_SCREENS), factory.upcomingCuts);
 router.post('/production/cuts', ...screens('create', FLOOR_SCREENS), factory.cutRoll);
 router.post('/production/cuts/place', ...screens('create', FLOOR_SCREENS), factory.placeCutPieces);
