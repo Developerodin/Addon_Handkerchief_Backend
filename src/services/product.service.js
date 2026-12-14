@@ -167,10 +167,12 @@ const normalizeStyleCodeIdsForExcel = (ids) => {
 };
 
 const STANDARD_PRODUCT_KEYS = new Set([
-  'id', 'name', 'softwareCode', 'internalCode', 'vendorCode', 'vendorName', 'factoryCode', 'knittingCode',
-  'materialCode',
+  'id', 'name', 'softwareCode', 'internalCode', 'articleName', 'vendorCode', 'vendorName', 'factoryCode', 'knittingCode',
+  'materialCode', 'hsnCode', 'gst',
   'piecesPerCut',
-  'Factory Code', 'Knitting Code', 'Material Code', 'factory_code', 'knitting_code', 'material_code',
+  'Factory Code', 'Knitting Code', 'Material Code', 'Article Name', 'Vendor Code', 'Vendor Name',
+  'HSN Code', 'GST', 'Pieces per Cut', 'Production Type',
+  'factory_code', 'knitting_code', 'material_code',
   'styleCodes', 'styleCodeId1', 'styleCodeId2', 'styleCodeId3', 'styleCodeId4', 'styleCodeId5',
   'styleCodeId6', 'styleCodeId7', 'styleCodeId8', 'styleCodeId9', 'styleCodeId10',
   'description', 'category', 'image', 'attributes', 'bom', 'processes', 'rawMaterials',
@@ -736,11 +738,19 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
                 $set.name = String(productData.name).trim();
               if (normalizedStyleCodes.length > 0) $set.styleCodes = normalizedStyleCodes;
               if (productData.internalCode !== undefined) $set.internalCode = productData.internalCode?.trim() ?? '';
+              if (productData.articleName !== undefined) $set.articleName = productData.articleName?.trim() ?? '';
               if (productData.vendorCode !== undefined) $set.vendorCode = productData.vendorCode?.trim() ?? '';
+              if (productData.vendorName !== undefined) $set.vendorName = String(productData.vendorName).trim();
+              if (productData.piecesPerCut !== undefined) {
+                const piecesPerCut = normalizePiecesPerCut(productData.piecesPerCut);
+                if (piecesPerCut !== undefined) $set.piecesPerCut = piecesPerCut;
+              }
               if (productData.factoryCode !== undefined) $set.factoryCode = productData.factoryCode?.trim() ?? '';
               if (productData.knittingCode !== undefined) $set.knittingCode = productData.knittingCode?.trim() ?? '';
               const importedMaterialCode = readMaterialCode(productData);
               if (importedMaterialCode !== null) $set.materialCode = importedMaterialCode;
+              if (productData.hsnCode !== undefined) $set.hsnCode = productData.hsnCode?.trim() ?? '';
+              if (productData.gst !== undefined) $set.gst = productData.gst?.trim() ?? '';
               if (productData.description !== undefined) $set.description = productData.description?.trim() ?? '';
               if (productData.category !== undefined) $set.category = productData.category || null;
               const softwareCodeVal = productData.softwareCode?.trim() ?? '';
@@ -792,14 +802,24 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
               }
             } else {
               // CREATE: full document with defaults for bom/processes/attributes
+              const createName = productData.name?.trim();
+              if (!createName) {
+                throw new Error('Name is required for new products');
+              }
+              const piecesPerCut = normalizePiecesPerCut(productData.piecesPerCut);
               const processedData = {
-                name: productData.name?.trim(),
+                name: createName,
                 styleCodes: normalizedStyleCodes,
                 internalCode: productData.internalCode?.trim() || '',
+                articleName: productData.articleName?.trim() || '',
                 vendorCode: productData.vendorCode?.trim() || '',
+                vendorName: productData.vendorName != null ? String(productData.vendorName).trim() : '',
+                ...(piecesPerCut !== undefined ? { piecesPerCut } : {}),
                 factoryCode: productData.factoryCode?.trim() || '',
                 knittingCode: productData.knittingCode?.trim() || '',
                 materialCode: readMaterialCode(productData) || '',
+                hsnCode: productData.hsnCode?.trim() || '',
+                gst: productData.gst?.trim() || '',
                 description: (productData.description != null && String(productData.description).trim() !== '')
                   ? String(productData.description).trim()
                   : '',
