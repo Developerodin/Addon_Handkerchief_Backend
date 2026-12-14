@@ -220,8 +220,6 @@ describe('Fabric Master API — sub-masters and catalog', () => {
     expect(createRes.body.qualityName).toBe(lookups.qualityName);
     expect(createRes.body.yarnName).toBe(lookups.yarnName);
     expect(createRes.body.countName).toBe(lookups.countName);
-    expect(createRes.body.millOldFabricSortNo).toBe('17223');
-    expect(createRes.body.millNewFabricSortNo).toBe('AW0017223AB0586');
     expect(createRes.body.gsmMeasurementName).toBe(lookups.gsmMeasurementName);
     expect(createRes.body.finishedWidthMeasurementName).toBe(lookups.widthMeasurementName);
   });

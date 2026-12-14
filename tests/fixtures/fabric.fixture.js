@@ -52,8 +52,6 @@ export const buildFabricMeasurementPayload = (overrides = {}) => ({
 export const buildFabricCatalogPayload = (lookupIds = {}, overrides = {}) => ({
   name: `Fabric Catalog ${suffix()}`,
   fabricSortNo: `FC-${suffix()}`,
-  millOldFabricSortNo: '17223',
-  millNewFabricSortNo: 'AW0017223AB0586',
   fabricType: lookupIds.fabricTypeId || null,
   color: lookupIds.colorId || null,
   quality: lookupIds.qualityId || null,

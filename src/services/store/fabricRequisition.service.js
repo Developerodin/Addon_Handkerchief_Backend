@@ -313,7 +313,7 @@ export async function sendToDraft(requisitionId, body = {}) {
 
   const draft = await findLatestDraftPurchaseOrder(supplier);
   if (draft) {
-    const staged = await mergeRequisitionIntoDraftPo(draft, doc, catalog);
+    const staged = await mergeRequisitionIntoDraftPo(draft, doc, catalog, supplier);
     await attachDraft(doc, draft, quantity);
     return { purchaseOrder: draft.toJSON(), merged: true, alreadyStaged: staged.alreadyStaged };
   }

@@ -231,6 +231,15 @@ productSchema.pre('save', async function syncBomNames(next) {
   next();
 });
 
+/** Search / picker indexes — keep list+search fast at 10k+ products */
+productSchema.index({ materialCode: 1 });
+productSchema.index({ factoryCode: 1 });
+productSchema.index({ name: 1 });
+productSchema.index({ knittingCode: 1 });
+productSchema.index({ softwareCode: 1 });
+productSchema.index({ status: 1, factoryCode: 1 });
+productSchema.index({ status: 1, materialCode: 1 });
+
 productSchema.plugin(toJSON);
 productSchema.plugin(paginate);
 

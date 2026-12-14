@@ -76,7 +76,8 @@ const getProducts = {
     sortBy: Joi.string(),
     limit: Joi.number().integer(),
     page: Joi.number().integer(),
-    populate: Joi.string(),
+    populate: Joi.string().allow(''),
+    select: Joi.string().allow(''),
     search: Joi.string(),
   }),
 };

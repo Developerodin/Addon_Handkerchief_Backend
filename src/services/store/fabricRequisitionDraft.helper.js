@@ -33,13 +33,31 @@ async function meterUnit() {
 }
 
 /**
+ * Supplier-owned mill sort numbers for a catalog fabric.
+ * @param {{ fabricDetails?: Array<{ fabricCatalogId?: unknown, millOldFabricSortNo?: string, millNewFabricSortNo?: string }> } | null | undefined} supplier
+ * @param {unknown} fabricId
+ */
+function millFromSupplier(supplier, fabricId) {
+  const wanted = String(fabricId || '');
+  const detail = (supplier?.fabricDetails || []).find(
+    (row) => String(row.fabricCatalogId || '') === wanted
+  );
+  return {
+    millOldFabricSortNo: detail?.millOldFabricSortNo || '',
+    millNewFabricSortNo: detail?.millNewFabricSortNo || '',
+  };
+}
+
+/**
  * One purchase-order line for the full catalog minimum.
  * @param {object} catalog
  * @param {object} requisition
  * @param {number} quantity
  * @param {{ unitId?: unknown, unitName: string }} unit
+ * @param {{ fabricDetails?: Array<{ fabricCatalogId?: unknown, millOldFabricSortNo?: string, millNewFabricSortNo?: string }> } | null | undefined} [supplier]
  */
-function lineFromCatalog(catalog, requisition, quantity, unit) {
+function lineFromCatalog(catalog, requisition, quantity, unit, supplier) {
+  const mill = millFromSupplier(supplier, catalog._id);
   return {
     lineId: nextCode('LN'),
     fabricId: catalog._id,
@@ -47,8 +65,8 @@ function lineFromCatalog(catalog, requisition, quantity, unit) {
     fabricTypeName: catalog.fabricTypeName || '',
     colourName: catalog.colourName || requisition.colourName || '',
     fabricSortNo: catalog.fabricSortNo || requisition.fabricSortNo || '',
-    millOldFabricSortNo: catalog.millOldFabricSortNo || '',
-    millNewFabricSortNo: catalog.millNewFabricSortNo || '',
+    millOldFabricSortNo: mill.millOldFabricSortNo,
+    millNewFabricSortNo: mill.millNewFabricSortNo,
     countName: catalog.countName || '',
     quantity,
     ...(unit.unitId ? { unitId: unit.unitId } : {}),
@@ -79,10 +97,10 @@ export async function findLatestDraftPurchaseOrder(supplier) {
  * @param {import('mongoose').Document} requisition
  * @param {object} catalog
  */
-export async function mergeRequisitionIntoDraftPo(draftPo, requisition, catalog) {
+export async function mergeRequisitionIntoDraftPo(draftPo, requisition, catalog, supplier) {
   const quantity = orderQuantity(catalog.minQuantity);
   const unit = await meterUnit();
-  const built = lineFromCatalog(catalog, requisition, quantity, unit);
+  const built = lineFromCatalog(catalog, requisition, quantity, unit, supplier);
   const plain = (draftPo.lines || []).map((line) => (typeof line.toObject === 'function' ? line.toObject() : { ...line }));
   const staged = stageRequisitionOnLines(plain, requisition, built);
   if (!staged.alreadyStaged) {
@@ -111,6 +129,6 @@ export async function createDraftPurchaseOrderForRequisition(requisition, suppli
     supplierAddress: supplier.address || '',
     supplierTerms: supplier.paymentTerms || '',
     notes: 'Raised from fabric requisition',
-    lines: [lineFromCatalog(catalog, requisition, quantity, unit)],
+    lines: [lineFromCatalog(catalog, requisition, quantity, unit, supplier)],
   });
 }

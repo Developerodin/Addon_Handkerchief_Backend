@@ -15,6 +15,7 @@ const paginate = (schema) => {
    * @param {Object} [options] - Query options
    * @param {string} [options.sortBy] - Sorting criteria using the format: sortField:(desc|asc). Multiple sorting criteria should be separated by commas (,)
    * @param {string} [options.populate] - Populate data fields. Hierarchy of fields should be separated by (.). Multiple populating criteria should be separated by commas (,)
+   * @param {string} [options.select] - Space-separated field projection (e.g. "name factoryCode materialCode")
    * @param {number} [options.limit] - Maximum number of results per page (default = 10)
    * @param {number} [options.page] - Current page (default = 1)
    * @returns {Promise<QueryResult>}
@@ -38,6 +39,10 @@ const paginate = (schema) => {
 
     const countPromise = this.countDocuments(filter).exec();
     let docsPromise = this.find(filter).sort(sort).skip(skip).limit(limit);
+
+    if (options.select && typeof options.select === 'string' && options.select.trim()) {
+      docsPromise = docsPromise.select(options.select.trim());
+    }
 
     if (options.populate) {
       const populateEntries = Array.isArray(options.populate)

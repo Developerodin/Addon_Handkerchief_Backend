@@ -28,6 +28,16 @@ const fabricDetailSchema = mongoose.Schema(
       trim: true,
       default: '',
     },
+    millOldFabricSortNo: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    millNewFabricSortNo: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     fabricTypeName: {
       type: String,
       trim: true,

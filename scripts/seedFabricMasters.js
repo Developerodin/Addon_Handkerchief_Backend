@@ -94,8 +94,6 @@ const seedFabricMasters = async () => {
     {
       name: 'White Cotton Voile',
       fabricSortNo: 'FC-VOILE-01',
-      millOldFabricSortNo: '17223',
-      millNewFabricSortNo: 'AW0017223AB0586',
       fabricType: types.Voile._id,
       color: colors.White._id,
       quality: qualities['Premium Cotton']._id,
@@ -120,8 +118,6 @@ const seedFabricMasters = async () => {
     {
       name: 'Navy Poplin Print',
       fabricSortNo: 'FC-POP-02',
-      millOldFabricSortNo: '17224',
-      millNewFabricSortNo: 'AW0017224AB0587',
       fabricType: types.Poplin._id,
       color: colors.Navy._id,
       quality: qualities['Standard Cotton']._id,
@@ -146,8 +142,6 @@ const seedFabricMasters = async () => {
     {
       name: 'Cambric Silver Finish',
       fabricSortNo: 'FC-CAM-03',
-      millOldFabricSortNo: '17225',
-      millNewFabricSortNo: 'AW0017225AB0588',
       fabricType: types.Cambric._id,
       color: colors.Red._id,
       quality: qualities['Premium Cotton']._id,

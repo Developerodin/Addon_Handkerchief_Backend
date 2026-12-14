@@ -12,7 +12,22 @@ export const createProduct = catchAsync(async (req, res) => {
 
 export const getProducts = catchAsync(async (req, res) => {
   // Define allowed filter fields
-  const allowedFilterFields = ['name', 'softwareCode', 'internalCode', 'vendorCode', 'factoryCode', 'styleCode', 'eanCode', 'brand', 'pack', 'category', 'status', 'productionType'];
+  const allowedFilterFields = [
+    'name',
+    'softwareCode',
+    'internalCode',
+    'vendorCode',
+    'factoryCode',
+    'knittingCode',
+    'materialCode',
+    'styleCode',
+    'eanCode',
+    'brand',
+    'pack',
+    'category',
+    'status',
+    'productionType',
+  ];
   
   // Pick only valid filter fields
   const filter = pick(req.query, allowedFilterFields);
@@ -29,8 +44,8 @@ export const getProducts = catchAsync(async (req, res) => {
   
   console.log('Clean filter:', cleanFilter);
   
-  // Only pick allowed options
-  const allowedOptions = ['sortBy', 'limit', 'page', 'populate'];
+  // Only pick allowed options (`select` keeps drawer/list payloads small)
+  const allowedOptions = ['sortBy', 'limit', 'page', 'populate', 'select'];
   const options = pick(req.query, allowedOptions);
   
   // Ensure limit and page are numbers

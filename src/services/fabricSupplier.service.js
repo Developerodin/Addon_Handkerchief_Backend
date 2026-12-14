@@ -10,6 +10,10 @@ const SUPPLIER_POPULATE = {
   select: 'name fabricSortNo fabricTypeName colourName status',
 };
 
+/**
+ * Resolves catalog snapshot fields and keeps supplier-owned mill sort numbers from the payload.
+ * @param {unknown[]} fabricDetails
+ */
 const resolveFabricDetails = async (fabricDetails) => {
   if (!Array.isArray(fabricDetails)) {
     return [];
@@ -37,6 +41,8 @@ const resolveFabricDetails = async (fabricDetails) => {
       fabricCatalogId,
       fabricName: fabric.name || '',
       fabricSortNo: fabric.fabricSortNo || '',
+      millOldFabricSortNo: String(detail?.millOldFabricSortNo || '').trim(),
+      millNewFabricSortNo: String(detail?.millNewFabricSortNo || '').trim(),
       fabricTypeName: fabric.fabricTypeName || '',
       colourName: fabric.colourName || '',
     });
@@ -97,6 +103,8 @@ export const queryFabricSuppliers = async (filter, options, search) => {
         { fabricMill: searchRegex },
         { 'fabricDetails.fabricName': searchRegex },
         { 'fabricDetails.fabricSortNo': searchRegex },
+        { 'fabricDetails.millOldFabricSortNo': searchRegex },
+        { 'fabricDetails.millNewFabricSortNo': searchRegex },
       ],
     };
     queryFilter = Object.keys(queryFilter).length

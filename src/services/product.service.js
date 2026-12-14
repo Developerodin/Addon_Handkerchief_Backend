@@ -372,27 +372,33 @@ export const queryProducts = async (filter, options, search) => {
 
     // Handle search parameter - search across product fields + style code master
     if (search && typeof search === 'string' && search.trim()) {
-      const searchRegex = new RegExp(escapeRegex(search.trim()), 'i');
+      const term = search.trim();
+      const escaped = escapeRegex(term);
+      const containsRegex = new RegExp(escaped, 'i');
+      // Code-like tokens: prefer prefix match so factory/material indexes can help at 10k+
+      const isCodeLike = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,48}$/.test(term);
+      const codeRegex = isCodeLike ? new RegExp(`^${escaped}`, 'i') : containsRegex;
       const productSearchFields = [
-        { name: searchRegex },
-        { softwareCode: searchRegex },
-        { internalCode: searchRegex },
-        { vendorCode: searchRegex },
-        { factoryCode: searchRegex },
-        { knittingCode: searchRegex },
-        { materialCode: searchRegex },
-        { description: searchRegex },
+        { name: containsRegex },
+        { softwareCode: codeRegex },
+        { internalCode: codeRegex },
+        { vendorCode: codeRegex },
+        { factoryCode: codeRegex },
+        { knittingCode: codeRegex },
+        { materialCode: codeRegex },
+        { description: containsRegex },
       ];
 
       const matchingStyleCodes = await StyleCode.find({
         $or: [
-          { styleCode: searchRegex },
-          { eanCode: searchRegex },
-          { brand: searchRegex },
-          { pack: searchRegex },
+          { styleCode: containsRegex },
+          { eanCode: codeRegex },
+          { brand: containsRegex },
+          { pack: containsRegex },
         ],
       })
         .select('_id')
+        .limit(200)
         .lean();
 
       const searchStyleIds = matchingStyleCodes.map((doc) => doc._id);
@@ -413,11 +419,14 @@ export const queryProducts = async (filter, options, search) => {
       finalFilter = { $and: andConditions };
     }
 
-    // Add default population for category; avoid styleCodes populate to prevent casting errors on legacy docs
-    if (!queryOptions.populate) {
+    // Default populate category; `populate=none` skips (lightweight pickers)
+    const populateRaw = queryOptions.populate;
+    if (populateRaw === 'none' || populateRaw === '') {
+      delete queryOptions.populate;
+    } else if (!populateRaw) {
       queryOptions.populate = 'category';
     } else {
-      const segments = new Set(queryOptions.populate.split(',').map((entry) => entry.trim()).filter(Boolean));
+      const segments = new Set(String(populateRaw).split(',').map((entry) => entry.trim()).filter(Boolean));
       segments.add('category');
       // intentionally skip forcing styleCodes to avoid casting legacy embedded objects
       queryOptions.populate = Array.from(segments).join(',');

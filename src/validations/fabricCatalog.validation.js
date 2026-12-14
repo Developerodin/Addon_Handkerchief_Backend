@@ -6,8 +6,6 @@ const lookupId = Joi.string().custom(objectId).allow(null, '');
 const fabricCatalogBody = {
   name: Joi.string().trim().allow('', null),
   fabricSortNo: Joi.string().allow(''),
-  millOldFabricSortNo: Joi.string().allow(''),
-  millNewFabricSortNo: Joi.string().allow(''),
   fabricType: lookupId,
   color: lookupId,
   quality: lookupId,

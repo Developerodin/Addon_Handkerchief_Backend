@@ -46,11 +46,9 @@ const normalizeBody = (body) => {
   if (next.fabricSortNo != null) {
     next.fabricSortNo = String(next.fabricSortNo).trim();
   }
-  ['millOldFabricSortNo', 'millNewFabricSortNo'].forEach((key) => {
-    if (next[key] != null) {
-      next[key] = String(next[key]).trim();
-    }
-  });
+  // Mill old/new belong on fabric suppliers, not the fabric master.
+  delete next.millOldFabricSortNo;
+  delete next.millNewFabricSortNo;
   ['design', 'wash', 'finish', 'stitchType'].forEach((key) => {
     if (next[key] != null) {
       next[key] = String(next[key]).trim();
@@ -160,8 +158,6 @@ export const queryFabricCatalogs = async (filter, options, search) => {
       $or: [
         { name: searchRegex },
         { fabricSortNo: searchRegex },
-        { millOldFabricSortNo: searchRegex },
-        { millNewFabricSortNo: searchRegex },
         { fabricTypeName: searchRegex },
         { colourName: searchRegex },
         { qualityName: searchRegex },

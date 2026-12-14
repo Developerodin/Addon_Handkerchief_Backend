@@ -12,6 +12,8 @@ const fabricDetail = Joi.object().keys({
   fabricCatalogId: Joi.string().custom(objectId).required(),
   fabricName: Joi.string().allow(''),
   fabricSortNo: Joi.string().allow(''),
+  millOldFabricSortNo: Joi.string().allow(''),
+  millNewFabricSortNo: Joi.string().allow(''),
   fabricTypeName: Joi.string().allow(''),
   colourName: Joi.string().allow(''),
 });
