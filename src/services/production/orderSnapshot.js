@@ -1,9 +1,56 @@
 import mongoose from 'mongoose';
-import { FabricRoll, PurchaseOrder } from '../../models/store.model.js';
+import FabricCatalog from '../../models/fabricCatalog.model.js';
+import { FabricRoll, PurchaseOrder, StockMovement } from '../../models/store.model.js';
 import { itemLines } from '../catalogPublish.service.js';
 import { reconstructState } from '../versioning/checkpoint.service.js';
 
 const BASEMENT = new Set(['stored', 'qc-passed', 'received']);
+
+/**
+ * Latest rack code for each roll barcode.
+ * @param {string[]} barcodes
+ * @returns {Promise<Map<string, string>>}
+ */
+async function latestRollLocations(barcodes) {
+  const map = new Map();
+  if (!barcodes.length) return map;
+  const rows = await StockMovement.find({ entityType: 'roll', entityId: { $in: barcodes } })
+    .sort({ createdAt: 1 })
+    .select('entityId toLocation')
+    .lean();
+  rows.forEach((row) => map.set(row.entityId, row.toLocation || ''));
+  return map;
+}
+
+/**
+ * Metres still on the roll. Missing current balance falls back to received metres.
+ * @param {object} roll
+ * @returns {number}
+ */
+function rollMetres(roll) {
+  if (roll.currentQtyMeters == null) return Number(roll.qtyMeters) || 0;
+  return Number(roll.currentQtyMeters) || 0;
+}
+
+/**
+ * Basement rolls grouped by rack for the issue UI.
+ * @param {object[]} rolls
+ * @param {Map<string, string>} locations
+ * @returns {{ rackCode: string, rolls: number, metres: number }[]}
+ */
+function rackStockFrom(rolls, locations) {
+  const byRack = new Map();
+  for (const roll of rolls) {
+    const rackCode = String(locations.get(roll.barcode) || '').trim() || 'Unassigned';
+    const entry = byRack.get(rackCode) || { rackCode, rolls: 0, metres: 0 };
+    entry.rolls += 1;
+    entry.metres += rollMetres(roll);
+    byRack.set(rackCode, entry);
+  }
+  return [...byRack.values()]
+    .map((row) => ({ ...row, metres: Math.round(row.metres * 1000) / 1000 }))
+    .sort((left, right) => left.rackCode.localeCompare(right.rackCode));
+}
 
 /**
  * Floor route. internal and outsourced are not floor routes.
@@ -137,9 +184,22 @@ export const linesForRevision = async (product, revisionId) => {
 /**
  * Basement rolls and purchased metres still in store for one fabric.
  * Metres are the purchase-order quantity scaled by rolls that have not left the basement.
+ * Also returns catalog sort number and per-rack roll counts for the issue UI.
  * @param {object[]} fabricBom
  */
 export const fabricAvailability = async (fabricBom) => {
+  const catalogIds = [
+    ...new Set(
+      (fabricBom || [])
+        .map((fabric) => String(fabric.fabricCatalogId || '').trim())
+        .filter((id) => id && mongoose.Types.ObjectId.isValid(id))
+    ),
+  ];
+  const catalogs = catalogIds.length
+    ? await FabricCatalog.find({ _id: { $in: catalogIds } }).select('fabricSortNo').lean()
+    : [];
+  const sortById = new Map(catalogs.map((row) => [String(row._id), String(row.fabricSortNo || '').trim()]));
+
   const rows = [];
   for (const fabric of fabricBom || []) {
     const id = fabric.fabricCatalogId || '';
@@ -147,9 +207,15 @@ export const fabricAvailability = async (fabricBom) => {
     let rolls = [];
     if (id || name) {
       const filter = id ? { $or: [{ fabricId: id }, ...(name ? [{ fabricName: name }] : [])] } : { fabricName: name };
-      rolls = await FabricRoll.find(filter).select('status').lean();
+      rolls = await FabricRoll.find(filter).select('status barcode currentQtyMeters qtyMeters fabricSortNo').lean();
     }
     const inStore = rolls.filter((roll) => BASEMENT.has(roll.status));
+    const locations = await latestRollLocations(inStore.map((roll) => roll.barcode));
+    const rackStock = rackStockFrom(inStore, locations);
+    let fabricSortNo = sortById.get(String(id)) || '';
+    if (!fabricSortNo) {
+      fabricSortNo = String(inStore.find((roll) => roll.fabricSortNo)?.fabricSortNo || '').trim();
+    }
     let purchased = 0;
     if (id && mongoose.Types.ObjectId.isValid(id)) {
       const orders = await PurchaseOrder.find({ 'lines.fabricId': id }).select('lines.quantity lines.fabricId').lean();
@@ -164,10 +230,12 @@ export const fabricAvailability = async (fabricBom) => {
       bomLineId: fabric.bomLineId,
       fabricName: name,
       fabricCatalogId: id,
+      fabricSortNo,
       metresPerPiece: fabric.metresPerPiece,
       onHandRolls: inStore.length,
       onHandMetres: Math.round(onHandMetres * 1000) / 1000,
       inBasement: inStore.length > 0,
+      rackStock,
     });
   }
   return rows;
