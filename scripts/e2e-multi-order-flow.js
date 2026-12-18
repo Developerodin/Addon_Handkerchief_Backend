@@ -30,7 +30,6 @@ import * as finalQc from '../src/services/production/finalQc.service.js';
 import * as iron from '../src/services/production/iron.service.js';
 import * as embroidery from '../src/services/production/embroidery.service.js';
 import * as embroideryThread from '../src/services/production/embroideryThread.service.js';
-import * as ironAfter from '../src/services/production/ironAfter.service.js';
 import * as finalCheckingSvc from '../src/services/production/finalChecking.service.js';
 import * as quality from '../src/services/quality.service.js';
 import * as packingFloor from '../src/services/warehouse/packingFloor.service.js';
@@ -83,8 +82,6 @@ const SERVICE_POST = {
   '/production/embroidery/place': (body) => embroidery.placeEmbroidery(body, {}, e2eUser),
   '/production/embroidery-thread-cut/start': (body) => embroideryThread.startEmbroideryThread(body, {}, e2eUser),
   '/production/embroidery-thread-cut/place': (body) => embroideryThread.placeEmbroideryThread(body, {}, e2eUser),
-  '/production/iron-after/start': (body) => ironAfter.startIronAfter(body, {}, e2eUser),
-  '/production/iron-after/place': (body) => ironAfter.placeIronAfter(body, {}, e2eUser),
   '/quality/final-checking': (body) => finalCheckingSvc.recordFinalChecking(body, {}, e2eUser),
   '/quality/bundle-checks': (body) => quality.recordBundleCheck(body, {}, e2eUser),
 };
@@ -473,18 +470,6 @@ async function embroideryAfterIron(bundleBarcode) {
     rackCode: RACK_BUNDLE_B,
   });
   expectStatus(res, 200, 'embroidery-thread-cut place');
-
-  res = await request('POST', '/production/iron-after/start', {
-    bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_B,
-    machineBarcode: MACHINE,
-  });
-  expectStatus(res, 200, 'iron-after start');
-  res = await request('POST', '/production/iron-after/place', {
-    bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_A,
-  });
-  expectStatus(res, 200, 'iron-after place');
 }
 
 async function finalChecking(bundleBarcode, good, defect = 0) {

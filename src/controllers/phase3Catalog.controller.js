@@ -49,6 +49,22 @@ const fabricRackList = catchAsync(async (req, res) => {
 const storageRackBase = makeHandlers(storageRackService, 'rackId');
 export const storageRackController = { ...storageRackBase, list: fabricRackList };
 export const productionRackController = makeHandlers(productionRackService, 'rackId');
-export const containerController = makeHandlers(containerService, 'containerId');
+
+const containerList = catchAsync(async (req, res) => {
+  const filter = pick(
+    req.query,
+    Object.keys(req.query).filter((k) => !['search', 'sortBy', 'limit', 'page', 'kind'].includes(k))
+  );
+  if (req.query.kind === 'trolley') {
+    filter.type = 'trolley';
+  } else if (req.query.kind === 'container') {
+    filter.type = { $ne: 'trolley' };
+  }
+  const options = pick(req.query, ['sortBy', 'limit', 'page']);
+  res.send(await containerService.query(filter, options, req.query.search));
+});
+
+const containerBase = makeHandlers(containerService, 'containerId');
+export const containerController = { ...containerBase, list: containerList };
 export const labelTemplateController = makeHandlers(labelTemplateService, 'templateId');
 export const deviceRegistryController = makeHandlers(deviceRegistryService, 'deviceId');

@@ -34,18 +34,6 @@ export async function saveReceivedLots(poId, body, user) {
   if (new Set(lotNames).size !== lotNames.length) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'Each received lot needs its own lot number');
   }
-  po.lines.forEach((line) => {
-    const received = lots.reduce(
-      (sum, lot) => sum + lot.lines.reduce((inner, row) => inner + (row.lineId === line.lineId ? row.receivedQuantity : 0), 0),
-      0
-    );
-    if (received > Number(line.quantity || 0) + 0.0001) {
-      throw new ApiError(
-        httpStatus.BAD_REQUEST,
-        `${line.fabricName || 'PO item'}: received ${received} m is more than ordered ${line.quantity} m`
-      );
-    }
-  });
   po.receivedLots = lots;
   const receivedByLine = new Map();
   lots.forEach((lot) => {

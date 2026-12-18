@@ -4,8 +4,7 @@ import { PROCESS_DEPARTMENTS, PROCESS_MACHINE_TYPES } from './process.model.js';
 
 const machineSchema = mongoose.Schema(
   {
-    name: { type: String, required: true, trim: true },
-    code: { type: String, trim: true, uppercase: true, default: '' },
+    code: { type: String, required: true, trim: true, uppercase: true },
     machineType: {
       type: String,
       enum: [...PROCESS_MACHINE_TYPES.filter((t) => t !== 'none'), ''],
@@ -44,11 +43,19 @@ const machineSchema = mongoose.Schema(
   { timestamps: true }
 );
 
-machineSchema.index({ code: 1 }, { unique: true, sparse: true });
+machineSchema.index({ code: 1 }, { unique: true });
 machineSchema.index(
   { barcode: 1 },
   { unique: true, partialFilterExpression: { barcode: { $gt: '' } } }
 );
+
+/** Drop legacy `name` if still present on older documents. */
+machineSchema.pre('save', function unsetLegacyName(next) {
+  if (this._doc && Object.prototype.hasOwnProperty.call(this._doc, 'name')) {
+    delete this._doc.name;
+  }
+  next();
+});
 
 /** Production scans use the catalog id when no explicit barcode is set. */
 machineSchema.pre('save', function assignScanBarcode(next) {

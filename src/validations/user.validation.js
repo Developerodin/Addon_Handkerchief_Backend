@@ -74,7 +74,6 @@ const navigationSchema = Joi.object().keys({
   'Production / Embroidery': crudSchema,
   'Production / Sticker': crudSchema,
   'Production / Thread cutting after embroidery': crudSchema,
-  'Production / Ironing after route': crudSchema,
   'Quality / Fabric QC': crudSchema,
   'Quality / Floor checks': crudSchema,
   'Quality / Final QC': crudSchema,

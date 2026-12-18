@@ -47,7 +47,7 @@ export const startIron = async (body, _params, user) => {
   const machine = await activeMachine(machineBarcode, 'Iron not found');
   const bundles = await loadBundles(codes);
   for (const bundle of bundles) {
-    if (bundle.process === 'ironed' || bundle.process === 'iron-after') {
+    if (bundle.process === 'ironed') {
       throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is already ironed');
     }
     if (bundle.process !== 'final-qc' || !(bundle.finalGood > 0) || !bundle.rackCode) {

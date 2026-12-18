@@ -189,13 +189,13 @@ async function main() {
 
   log('PASS Items');
 
-  const machineName = `Machine ${suffix()}`;
+  const machineCode = `MC-${suffix()}`;
   await crudModule(
     'Machines',
     '/machines',
-    { name: machineName, code: `MC-${suffix()}`, machineType: 'cutting', department: 'cutting', status: 'active' },
+    { code: machineCode, machineType: 'cutting', department: 'cutting', status: 'active' },
     { maintenanceNotes: 'Updated machine' },
-    machineName
+    machineCode
   );
 
   const workerCode = `WK-${suffix()}`;
@@ -216,14 +216,29 @@ async function main() {
     rackCode
   );
 
-  const containerCode = `CT-${suffix()}`;
-  await crudModule(
-    'Containers',
-    '/containers',
-    { code: containerCode, name: `Container ${suffix()}`, type: 'bundle', status: 'active' },
-    { capacity: 60 },
-    containerCode
-  );
+  log('Testing Containers');
+  const containerCreate = await request('/containers', {
+    method: 'POST',
+    body: { type: 'container', tearWeight: 1.98, status: 'active' },
+  });
+  if (containerCreate.status !== 201 || !containerCreate.data?.id) {
+    fail(`Containers: create failed (${containerCreate.status})`);
+  }
+  if (!/^Container\s+\d+$/i.test(containerCreate.data.name || '')) {
+    fail(`Containers: expected auto name, got ${containerCreate.data.name}`);
+  }
+  if (containerCreate.data.barcode !== containerCreate.data.id) {
+    fail('Containers: barcode should equal Mongo id');
+  }
+  const containerId = containerCreate.data.id;
+  const containerUpdated = await request(`/containers/${containerId}`, {
+    method: 'PATCH',
+    body: { capacity: 60 },
+  });
+  if (containerUpdated.status !== 200) fail(`Containers: update failed (${containerUpdated.status})`);
+  const containerDeleted = await request(`/containers/${containerId}`, { method: 'DELETE' });
+  if (containerDeleted.status !== 204) fail(`Containers: delete failed (${containerDeleted.status})`);
+  log('PASS Containers');
 
   const deviceName = `Printer ${suffix()}`;
   const device = await request('/device-registry', {

@@ -21,7 +21,6 @@ const ACTION_TO_FLOOR = {
   'final-qc-inspect': 'final-qc',
   'final-qc': 'final-qc',
   'iron-done': 'ironing',
-  'iron-after-done': 'ironing',
   'embroidery-done': 'embroidery',
   'embroidery-thread-cut-done': 'embroidery-thread-cut',
   'sticker-done': 'sticker',

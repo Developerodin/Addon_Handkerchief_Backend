@@ -5,7 +5,7 @@ import Machine from '../../models/machine.model.js';
 import RawMaterial from '../../models/rawMaterial.model.js';
 import { runTransaction, sessionOptions } from '../../utils/mongoTransaction.js';
 import { QualityResult } from '../../models/quality.model.js';
-import { logBundles, rackOfType } from './bundleFloor.js';
+import { activeRack, logBundles, rackOnFloor } from './bundleFloor.js';
 import { txnEntityUpdate } from './floorTxn.js';
 import { completedBundlesFromLogs } from './floorCompleted.js';
 
@@ -21,7 +21,8 @@ const stillCreated = (bundle) => !bundle.process || bundle.process === 'created'
  * Active bundles rack, matched by code or barcode.
  * @param {string} scanned
  */
-const bundlesRack = (scanned) => rackOfType(scanned, 'bundles', 'This rack is not for bundles');
+const anyBundlesRack = (scanned) => activeRack(scanned);
+const horizontalHemRack = (scanned) => rackOnFloor(scanned, 'horizontal-hem', 'Pick a horizontal hemming rack');
 
 /**
  * Unique scanned bundle barcodes.
@@ -220,7 +221,7 @@ export const startHorizontalHem = async (body, _params, user) => {
   if (!machineBarcode) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine barcode is required');
   const machine = await Machine.findOne({ barcode: machineBarcode, status: 'active' });
   if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine not found');
-  const rack = await bundlesRack(rackCode);
+  const rack = await anyBundlesRack(rackCode);
   const bundles = await PieceBundle.find({ barcode: { $in: codes } });
   if (bundles.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle not found');
   for (const bundle of bundles) assertWaiting(bundle, rack.code);
@@ -262,7 +263,7 @@ export const placeHorizontalHem = async (body, _params, user) => {
   const used = threadQuantity(body.threadQuantity);
   if (!codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle barcodes are required');
   if (!rackCode) throw new ApiError(httpStatus.BAD_REQUEST, 'Rack is required');
-  const rack = await bundlesRack(rackCode);
+  const rack = await horizontalHemRack(rackCode);
   const bundles = await PieceBundle.find({ barcode: { $in: codes } });
   if (bundles.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle not found');
   for (const bundle of bundles) {

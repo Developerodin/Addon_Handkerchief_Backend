@@ -3,7 +3,7 @@ import ApiError from '../../utils/ApiError.js';
 import { CutPiece, ProductionOrder } from '../../models/production.model.js';
 import Machine from '../../models/machine.model.js';
 import { logPieces } from './pieceLog.js';
-import { rackOfType } from './bundleFloor.js';
+import { activeRack, rackOnFloor } from './bundleFloor.js';
 import { txnEntityUpdate } from './floorTxn.js';
 import { completedPiecesFromLogs } from './floorCompleted.js';
 
@@ -23,7 +23,8 @@ const halfMoonDone = (piece) => piece.process === 'half-moon' || piece.process =
  * Active pieces rack, matched by code or barcode.
  * @param {string} scanned
  */
-const piecesRack = (scanned) => rackOfType(scanned, 'pieces', 'This rack is not for pieces');
+const anyPiecesRack = (scanned) => activeRack(scanned);
+const halfMoonRack = (scanned) => rackOnFloor(scanned, 'half-moon', 'Pick a half moon rack');
 
 /**
  * Unique scanned piece barcodes.
@@ -94,7 +95,7 @@ export const startHalfMoon = async (body, _params, user) => {
   if (!machineBarcode) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine barcode is required');
   const machine = await Machine.findOne({ barcode: machineBarcode, status: 'active' });
   if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine not found');
-  const rack = await piecesRack(rackCode);
+  const rack = await anyPiecesRack(rackCode);
   const pieces = await CutPiece.find({ barcode: { $in: codes } });
   if (pieces.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece not found');
   for (const piece of pieces) {
@@ -127,7 +128,7 @@ export const placeHalfMoon = async (body, _params, user) => {
   const rackCode = String(body.rackCode || '').trim();
   if (!codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece barcodes are required');
   if (!rackCode) throw new ApiError(httpStatus.BAD_REQUEST, 'Rack is required');
-  const rack = await piecesRack(rackCode);
+  const rack = await halfMoonRack(rackCode);
   const pieces = await CutPiece.find({ barcode: { $in: codes } });
   if (pieces.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece not found');
   for (const piece of pieces) {

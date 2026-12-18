@@ -27,7 +27,6 @@ const STAGE_LABEL = {
   embroidery: 'embroidery',
   'embroidery-thread-cut': 'thread cutting after embroidery',
   sticker: 'sticker',
-  'iron-after': 'ironing after route',
   created: 'before horizontal hemming',
 };
 

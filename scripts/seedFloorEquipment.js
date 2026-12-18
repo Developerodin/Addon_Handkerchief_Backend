@@ -1,5 +1,5 @@
 /**
- * Upserts 2 machines + 2 tables per production floor with clear names and codes.
+ * Upserts 2 machines + 2 tables per production floor (code is the identity).
  *
  *   npm run seed:floor-equipment
  */
@@ -24,10 +24,13 @@ const FLOORS = [
   { floor: 'embroidery', label: 'Embroidery', code: 'EMB' },
   { floor: 'embroidery-thread-cut', label: 'Thread cutting after embroidery', code: 'EMT' },
   { floor: 'sticker', label: 'Sticker', code: 'STK' },
-  { floor: 'iron-after', label: 'Ironing after route', code: 'IRA' },
   { floor: 'final-checking', label: 'Final checking', code: 'FCH' },
 ];
 
+/**
+ * Builds machine + table rows for every production floor.
+ * @returns {Array<Record<string, unknown>>}
+ */
 function buildFloorEquipment() {
   const rows = [];
   for (const stage of FLOORS) {
@@ -35,18 +38,18 @@ function buildFloorEquipment() {
       const machineCode = `${stage.code}-MCH-0${n}`;
       const tableCode = `${stage.code}-TBL-0${n}`;
       rows.push({
-        name: `${stage.label} · Machine ${n}`,
         code: machineCode,
         floor: stage.floor,
         equipmentRole: 'machine',
+        capacityPerShift: 5000,
         barcode: machineCode,
         status: 'active',
       });
       rows.push({
-        name: `${stage.label} · Table ${n}`,
         code: tableCode,
         floor: stage.floor,
         equipmentRole: 'table',
+        capacityPerShift: 3000,
         barcode: tableCode,
         status: 'active',
       });
@@ -61,13 +64,16 @@ async function main() {
 
   await mongoose.connect(url, { useNewUrlParser: true, useUnifiedTopology: true });
 
+  const unsetResult = await Machine.collection.updateMany({}, { $unset: { name: 1 } });
+  console.log(`Unset legacy name on ${unsetResult.modifiedCount} machine docs`);
+
   const specs = buildFloorEquipment();
   let upserted = 0;
 
   for (const row of specs) {
     await Machine.findOneAndUpdate(
       { code: row.code },
-      { $set: row },
+      { $set: row, $unset: { name: 1 } },
       { upsert: true, new: true, runValidators: true },
     );
     upserted += 1;
@@ -75,7 +81,6 @@ async function main() {
 
   console.log('\n--- Floor equipment seeded ---');
   console.log(`Floors: ${FLOORS.length} · ${upserted} machines/tables (${FLOORS.length * 4} expected)`);
-  console.log('Naming: "[Floor label] · Machine 1" / "[Floor label] · Table 1"');
   console.log('Codes:   VTC-MCH-01, VTC-TBL-01, … (barcode matches code for scanning)\n');
   FLOORS.slice(0, 3).forEach((stage) => {
     console.log(`  ${stage.label}: ${stage.code}-MCH-01, ${stage.code}-MCH-02, ${stage.code}-TBL-01, ${stage.code}-TBL-02`);

@@ -25,8 +25,6 @@ import { upcomingFloorChecks } from '../src/services/production/floorCheck.servi
 import { upcomingBundleBreak } from '../src/services/production/bundleBreak.service.js';
 import { upcomingEmbroidery } from '../src/services/production/embroidery.service.js';
 import { upcomingEmbroideryThread } from '../src/services/production/embroideryThread.service.js';
-import { upcomingIronAfter } from '../src/services/production/ironAfter.service.js';
-
 const FALLBACK_FACTORY_CODE = 'HK-D-NORM-01';
 
 const FLOOR_SCREENS = [
@@ -43,7 +41,6 @@ const FLOOR_SCREENS = [
   { label: 'Route split (embroidery)', floor: 'route-split', upcoming: () => upcomingBundleBreak() },
   { label: 'Embroidery', floor: 'embroidery', upcoming: () => upcomingEmbroidery() },
   { label: 'Embroidery thread cut', floor: 'embroidery-thread-cut', upcoming: () => upcomingEmbroideryThread() },
-  { label: 'Iron after embroidery', floor: 'iron-after', upcoming: () => upcomingIronAfter() },
   { label: 'Final checking', floor: 'final-checking', upcoming: () => upcomingFinalChecking() },
 ];
 

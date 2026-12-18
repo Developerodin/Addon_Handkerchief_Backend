@@ -2,7 +2,7 @@ import httpStatus from 'http-status';
 import ApiError from '../../utils/ApiError.js';
 import { PieceBundle, ProductionOrder } from '../../models/production.model.js';
 import Machine from '../../models/machine.model.js';
-import { logBundles, rackOfType } from './bundleFloor.js';
+import { activeRack, logBundles, rackOnFloor } from './bundleFloor.js';
 import { txnEntityUpdate } from './floorTxn.js';
 import { completedBundlesFromLogs } from './floorCompleted.js';
 
@@ -10,7 +10,8 @@ import { completedBundlesFromLogs } from './floorCompleted.js';
  * Active bundles rack, matched by code or barcode.
  * @param {string} scanned
  */
-const bundlesRack = (scanned) => rackOfType(scanned, 'bundles', 'This rack is not for bundles');
+const anyBundlesRack = (scanned) => activeRack(scanned);
+const threadCutRack = (scanned) => rackOnFloor(scanned, 'thread-cutting', 'Pick a thread cutting rack');
 
 /**
  * Unique scanned bundle barcodes.
@@ -94,7 +95,7 @@ export const startThreadCut = async (body, _params, user) => {
   if (!machineBarcode) throw new ApiError(httpStatus.BAD_REQUEST, 'Table barcode is required');
   const machine = await Machine.findOne({ barcode: machineBarcode, status: 'active' });
   if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Table not found');
-  const rack = await bundlesRack(rackCode);
+  const rack = await anyBundlesRack(rackCode);
   const bundles = await PieceBundle.find({ barcode: { $in: codes } });
   if (bundles.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle not found');
   for (const bundle of bundles) {
@@ -126,7 +127,7 @@ export const placeThreadCut = async (body, _params, user) => {
   const rackCode = String(body.rackCode || '').trim();
   if (!codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle barcodes are required');
   if (!rackCode) throw new ApiError(httpStatus.BAD_REQUEST, 'Rack is required');
-  const rack = await bundlesRack(rackCode);
+  const rack = await threadCutRack(rackCode);
   const bundles = await PieceBundle.find({ barcode: { $in: codes } });
   if (bundles.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Bundle not found');
   for (const bundle of bundles) {

@@ -25,7 +25,6 @@ const FLOORS = [
   { floor: 'embroidery', label: 'Embroidery', code: 'EMB', stockType: 'bundles' },
   { floor: 'embroidery-thread-cut', label: 'Thread cutting after embroidery', code: 'EMT', stockType: 'bundles' },
   { floor: 'sticker', label: 'Sticker', code: 'STK', stockType: 'bundles' },
-  { floor: 'iron-after', label: 'Ironing after route', code: 'IRA', stockType: 'bundles' },
   { floor: 'final-checking', label: 'Final checking', code: 'FCH', stockType: 'packing' },
 ];
 

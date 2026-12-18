@@ -58,8 +58,10 @@ if (p === 'ironed' && rack) screens.push('Route split / bundle break (upcoming)'
 if (p === 'broken' && r === 'embroidery' && rack) screens.push('Embroidery (upcoming)');
 if (p === 'broken' && r === 'sticker' && rack) screens.push('Sticker (upcoming)');
 if (p === 'broken' && r === 'normal' && rack) screens.push('Final checking (upcoming) — normal route');
-if (p === 'embroidered' || p === 'sticker') screens.push('Iron-after or embroidery thread cut (route dependent)');
-if (p === 'iron-after' && rack) screens.push('Final checking (upcoming)');
+if (p === 'embroidery') screens.push('Embroidery thread cut (upcoming)');
+if (p === 'embroidery-thread-cut' && rack) screens.push('Final checking (upcoming)');
+if (p === 'sticker' && rack) screens.push('Final checking (upcoming)');
+if (p === 'iron-after' && rack) screens.push('Final checking (upcoming) — legacy');
 if (p === 'broken' && !r) screens.push('(broken but route empty — need route on break; or on machine if no rack)');
 
 const skip = [];

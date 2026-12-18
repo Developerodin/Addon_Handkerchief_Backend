@@ -5,7 +5,7 @@ import { CutPiece, ProductionOrder } from '../../models/production.model.js';
 import { FabricRoll, StockMovement } from '../../models/store.model.js';
 import Machine from '../../models/machine.model.js';
 import Container from '../../models/container.model.js';
-import { rackOfType } from './bundleFloor.js';
+import { rackOnFloor } from './bundleFloor.js';
 import { nextCode } from '../factory/ids.js';
 import { writeOrderLog } from '../orderLog.service.js';
 import { runTransaction, sessionOptions } from '../../utils/mongoTransaction.js';
@@ -241,18 +241,14 @@ const piecesContainer = async (scanned) => {
     $or: [{ barcode: scanned }, { code: scanned.toUpperCase() }],
   });
   if (!container) throw new ApiError(httpStatus.BAD_REQUEST, 'Container not found');
-  if (container.type !== 'pieces') throw new ApiError(httpStatus.BAD_REQUEST, 'This container is not for pieces');
+  if (!['pieces', 'bag'].includes(container.type)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'This container is not for pieces');
+  }
   return container;
 };
 
 /**
- * Active pieces rack, matched by code or barcode.
- * @param {string} scanned
- */
-const piecesRack = (scanned) => rackOfType(scanned, 'pieces', 'This rack is not for pieces');
-
-/**
- * Puts cut pieces onto a pieces rack. Container is optional when provided.
+ * Puts cut pieces onto a vertical-cutting floor rack. Container is optional when provided.
  * @param {{ pieceBarcodes?: string[], containerBarcode?: string, rackCode?: string }} body
  * @param {object} [_params]
  * @param {object | null} [user]
@@ -263,7 +259,7 @@ export const placePieces = async (body, _params, user) => {
   const containerCode = String(body.containerBarcode || '').trim();
   const rackCode = String(body.rackCode || '').trim();
   if (!rackCode) throw new ApiError(httpStatus.BAD_REQUEST, 'Rack is required');
-  const rack = await piecesRack(rackCode);
+  const rack = await rackOnFloor(rackCode, 'vertical-cut', 'Pick a vertical cutting rack');
   let containerBarcode = '';
   if (containerCode) {
     const container = await piecesContainer(containerCode);

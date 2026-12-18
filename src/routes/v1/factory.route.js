@@ -47,7 +47,6 @@ const FLOOR_SCREENS = [
   'Production / Embroidery',
   'Production / Sticker',
   'Production / Thread cutting after embroidery',
-  'Production / Ironing after route',
 ];
 const FABRIC_QC = 'Quality / Fabric QC';
 const FLOOR_QC = 'Quality / Floor checks';
@@ -361,9 +360,6 @@ router.post('/production/sticker/place', ...screens('create', FLOOR_SCREENS), fa
 router.get('/production/embroidery-thread-cut/upcoming', ...screens('read', FLOOR_SCREENS), factory.upcomingEmbroideryThread);
 router.post('/production/embroidery-thread-cut/start', ...screens('create', FLOOR_SCREENS), factory.startEmbroideryThread);
 router.post('/production/embroidery-thread-cut/place', ...screens('create', FLOOR_SCREENS), factory.placeEmbroideryThread);
-router.get('/production/iron-after/upcoming', ...screens('read', FLOOR_SCREENS), factory.upcomingIronAfter);
-router.post('/production/iron-after/start', ...screens('create', FLOOR_SCREENS), factory.startIronAfter);
-router.post('/production/iron-after/place', ...screens('create', FLOOR_SCREENS), factory.placeIronAfter);
 router.get('/quality/final-checking/upcoming', ...screens('read', [FLOOR_QC, FINAL_CHECKING]), factory.upcomingFinalChecking);
 router.post('/quality/final-checking/inspect', ...screens('create', [FLOOR_QC, FINAL_CHECKING]), factory.recordFinalCheckingInspect);
 router.post('/quality/final-checking/pass', ...screens('create', [FLOOR_QC, FINAL_CHECKING]), factory.recordFinalCheckingPass);

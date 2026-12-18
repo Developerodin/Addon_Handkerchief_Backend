@@ -211,7 +211,7 @@ describe('Factory flow', () => {
       .send({ eventId: 'cloud-1', orderId: order.body.id, stage: 'hem', qty: 1, site: 'cloud' })
       .expect(httpStatus.FORBIDDEN);
 
-    await Machine.create({ name: 'Vertical cutter', barcode: 'MC-CUT-1' });
+    await Machine.create({ code: 'MC-CUT-1', barcode: 'MC-CUT-1' });
     await api
       .post('/v1/production/cuts')
       .set(auth)
@@ -626,7 +626,7 @@ describe('Factory flow', () => {
         qtyMeters: 40,
         status: 'stored',
       });
-      await Machine.create({ name: 'Vertical cutter', barcode: 'MC-VC-1' });
+      await Machine.create({ code: 'MC-VC-1', barcode: 'MC-VC-1' });
       await api
         .post('/v1/production/cuts')
         .set(auth)
@@ -701,7 +701,7 @@ describe('Factory flow', () => {
         status: 'cut',
         process: 'vertical-cut',
       });
-      await Machine.create({ name: 'Selvage table', barcode: 'MC-SEL-1' });
+      await Machine.create({ code: 'MC-SEL-1', barcode: 'MC-SEL-1' });
       await StorageRack.create({ code: 'PF-SEL', name: 'Piece rack', stockType: 'pieces', barcode: 'PF-SEL' });
       await api
         .post('/v1/production/selvage/start')
@@ -754,7 +754,7 @@ describe('Factory flow', () => {
         .set(auth)
         .send({ productionType: 'normal', revisionId: 'V1', targetQty: 30, priority: 'Medium' })
         .expect(httpStatus.CREATED);
-      await Machine.create({ name: 'Half moon table', barcode: 'MC-HM-1' });
+      await Machine.create({ code: 'MC-HM-1', barcode: 'MC-HM-1' });
       await StorageRack.create({ code: 'PF-HM', name: 'Piece rack', stockType: 'pieces', barcode: 'PF-HM' });
       await CutPiece.create({
         barcode: 'PC-HM-CUT',
@@ -844,7 +844,7 @@ describe('Factory flow', () => {
         },
       });
       await saved.save();
-      await Machine.create({ name: 'Hem machine', barcode: 'MC-VH-1' });
+      await Machine.create({ code: 'MC-VH-1', barcode: 'MC-VH-1' });
       await StorageRack.create({ code: 'PF-VH', name: 'Piece rack', stockType: 'pieces', barcode: 'PF-VH' });
       await CutPiece.create({
         barcode: 'PC-VH-CUT',
@@ -932,7 +932,7 @@ describe('Factory flow', () => {
         .set(auth)
         .send({ productionType: 'normal', revisionId: 'V1', targetQty: 30, priority: 'Medium' })
         .expect(httpStatus.CREATED);
-      await Machine.create({ name: 'Single piece table', barcode: 'MC-SP-1' });
+      await Machine.create({ code: 'MC-SP-1', barcode: 'MC-SP-1' });
       await StorageRack.create({ code: 'PF-SP', name: 'Piece rack', stockType: 'pieces', barcode: 'PF-SP' });
       await CutPiece.create({
         barcode: 'PC-SP-CUT',
@@ -1029,7 +1029,7 @@ describe('Factory flow', () => {
         .set(auth)
         .send({ productionType: 'normal', revisionId: 'V1', targetQty: 600, priority: 'Medium' })
         .expect(httpStatus.CREATED);
-      await Machine.create({ name: 'Single piece table B', barcode: 'MC-SP-10' });
+      await Machine.create({ code: 'MC-SP-10', barcode: 'MC-SP-10' });
       await StorageRack.create({ code: 'PF-SP-10', name: 'Piece rack', stockType: 'pieces', barcode: 'PF-SP-10' });
       await CutPiece.create({
         barcode: 'PC-SP-BULK',
@@ -1157,7 +1157,7 @@ describe('Factory flow', () => {
         },
       });
       await saved.save();
-      await Machine.create({ name: 'Horizontal hem machine', barcode: 'MC-HH-1' });
+      await Machine.create({ code: 'MC-HH-1', barcode: 'MC-HH-1' });
       await StorageRack.create({ code: 'BDL-HH', name: 'Bundle rack', stockType: 'bundles', barcode: 'BDL-HH' });
       await PieceBundle.create({
         orderId: order.body.id,
@@ -1242,7 +1242,7 @@ describe('Factory flow', () => {
         .set(auth)
         .send({ productionType: 'normal', revisionId: 'V1', targetQty: 30, priority: 'Medium' })
         .expect(httpStatus.CREATED);
-      await Machine.create({ name: 'Thread cut table', barcode: 'MC-TC-1' });
+      await Machine.create({ code: 'MC-TC-1', barcode: 'MC-TC-1' });
       await StorageRack.create({ code: 'BDL-TC', name: 'Bundle rack', stockType: 'bundles', barcode: 'BDL-TC' });
       await PieceBundle.create({
         orderId: order.body.id,
@@ -1322,8 +1322,8 @@ describe('Factory flow', () => {
         .send({ productionType: 'normal', revisionId: 'V1', targetQty: 30, priority: 'Medium' })
         .expect(httpStatus.CREATED);
       await StorageRack.create({ code: 'BDL-ILC', name: 'Bundle rack', stockType: 'bundles', barcode: 'BDL-ILC' });
-      await Machine.create({ name: 'Inline hem', barcode: 'MC-ILC-2', machineType: 'horizontal-hemming', status: 'active' });
-      await Machine.create({ name: 'Thread cut table', barcode: 'MC-TC-ILC', status: 'active' });
+      await Machine.create({ code: 'MC-ILC-2', barcode: 'MC-ILC-2', machineType: 'horizontal-hemming', status: 'active'  });
+      await Machine.create({ code: 'MC-TC-ILC', barcode: 'MC-TC-ILC', status: 'active'  });
       await PieceBundle.create({
         orderId: order.body.id,
         number: 1,
@@ -1448,7 +1448,7 @@ describe('Factory flow', () => {
       await StorageRack.create({ code: 'BDL-IR', name: 'Bundle rack', stockType: 'bundles', barcode: 'BDL-IR' });
       await StorageRack.create({ code: 'BDL-IR-B', name: 'Bundle rack B', stockType: 'bundles', barcode: 'BDL-IR-B' });
       await StorageRack.create({ code: 'ALT-IR', name: 'Long rack', stockType: 'long-alteration', barcode: 'ALT-IR' });
-      await Machine.create({ name: 'Iron', code: 'MC-IR-1', barcode: 'MC-IR-1' });
+      await Machine.create({ code: 'MC-IR-1', barcode: 'MC-IR-1' });
       await PieceBundle.create({ orderId: order.body.id, number: 1, qty: 60, closed: true, barcode: 'BD-IR-1', rackCode: 'BDL-IR', status: 'closed', process: 'thread-cut', checkedGood: true });
       const checked = await api
         .post('/v1/quality/final-qc')
@@ -1492,20 +1492,19 @@ describe('Factory flow', () => {
   );
 
   test(
-    'embroidery records thread before the second iron and a sticker bundle skips that thread cut',
+    'embroidery records thread then goes to final checking; sticker skips embroidery thread cut',
     async () => {
       const embroideryOrder = await api.post('/v1/production/orders').set(auth).send({ productionType: 'embroidery', revisionId: 'V1', targetQty: 60, priority: 'Medium' }).expect(httpStatus.CREATED);
       const stickerOrder = await api.post('/v1/production/orders').set(auth).send({ productionType: 'sticker', revisionId: 'V1', targetQty: 60, priority: 'Medium' }).expect(httpStatus.CREATED);
       await StorageRack.create({ code: 'BDL-RT', name: 'Route rack', stockType: 'bundles', barcode: 'BDL-RT' });
       await StorageRack.create({ code: 'BDL-RT-B', name: 'Route rack B', stockType: 'bundles', barcode: 'BDL-RT-B' });
-      await Machine.create({ name: 'Embroidery machine', code: 'MC-EM-1', barcode: 'MC-EM-1' });
-      await Machine.create({ name: 'Embroidery table', code: 'MC-ET-1', barcode: 'MC-ET-1' });
-      await Machine.create({ name: 'Second iron', code: 'MC-IR-2', barcode: 'MC-IR-2' });
+      await Machine.create({ code: 'MC-EM-1', barcode: 'MC-EM-1' });
+      await Machine.create({ code: 'MC-ET-1', barcode: 'MC-ET-1' });
+      await Machine.create({ code: 'MC-IR-2', barcode: 'MC-IR-2' });
       await PieceBundle.create({ orderId: embroideryOrder.body.id, number: 1, qty: 60, finalGood: 60, closed: true, barcode: 'BD-EM-1', rackCode: 'BDL-RT', status: 'closed', process: 'ironed', checkedGood: true });
       await PieceBundle.create({ orderId: stickerOrder.body.id, number: 1, qty: 60, finalGood: 60, closed: true, barcode: 'BD-ST-1', rackCode: 'BDL-RT', status: 'closed', process: 'ironed', checkedGood: true });
       await api.post('/v1/production/route-split/break').set(auth).send({ bundleBarcodes: ['BD-EM-1'], pieceCount: 60 }).expect(httpStatus.OK);
       await api.post('/v1/production/route-split/break').set(auth).send({ bundleBarcodes: ['BD-ST-1'], pieceCount: 60 }).expect(httpStatus.OK);
-      await api.post('/v1/production/iron-after/start').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT', machineBarcode: 'MC-IR-2' }).expect(httpStatus.BAD_REQUEST);
       await api.post('/v1/production/embroidery/start').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT', machineBarcode: 'MC-EM-1' }).expect(httpStatus.OK);
       const embroidered = await api.post('/v1/production/embroidery/place').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT-B', threadQuantity: 4 }).expect(httpStatus.OK);
       expect(embroidered.body[0].process).toBe('embroidery');
@@ -1514,22 +1513,15 @@ describe('Factory flow', () => {
       expect(uses[0].materialRole).toBe('embroidery-thread');
       expect(uses[0].quantity).toBe(4);
       await api.post('/v1/production/embroidery-thread-cut/start').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT-B', machineBarcode: 'MC-ET-1' }).expect(httpStatus.OK);
-      await api.post('/v1/production/embroidery-thread-cut/place').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT' }).expect(httpStatus.OK);
+      const embCut = await api.post('/v1/production/embroidery-thread-cut/place').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT' }).expect(httpStatus.OK);
+      expect(embCut.body[0].process).toBe('embroidery-thread-cut');
       expect(await ThreadUse.countDocuments({ orderId: embroideryOrder.body.id })).toBe(1);
-      const second = await api.post('/v1/production/iron-after/start').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT', machineBarcode: 'MC-IR-2' }).expect(httpStatus.OK);
-      expect(second.body[0].process).toBe('embroidery-thread-cut');
-      const ironed = await api.post('/v1/production/iron-after/place').set(auth).send({ bundleBarcodes: ['BD-EM-1'], rackCode: 'BDL-RT-B' }).expect(httpStatus.OK);
-      expect(ironed.body[0].process).toBe('iron-after');
       await api.post('/v1/production/iron/start').set(auth).send({ bundleBarcodes: ['BD-ST-1'], machineBarcode: 'MC-IR-2' }).expect(httpStatus.BAD_REQUEST);
       await api.post('/v1/production/sticker/start').set(auth).send({ bundleBarcodes: ['BD-ST-1'], rackCode: 'BDL-RT', machineBarcode: 'MC-ET-1' }).expect(httpStatus.OK);
       const stuck = await api.post('/v1/production/sticker/place').set(auth).send({ bundleBarcodes: ['BD-ST-1'], rackCode: 'BDL-RT-B' }).expect(httpStatus.OK);
       expect(stuck.body[0].process).toBe('sticker');
       expect(await ThreadUse.countDocuments({ orderId: stickerOrder.body.id })).toBe(0);
       await api.post('/v1/production/embroidery-thread-cut/start').set(auth).send({ bundleBarcodes: ['BD-ST-1'], rackCode: 'BDL-RT-B', machineBarcode: 'MC-ET-1' }).expect(httpStatus.BAD_REQUEST);
-      const stickerIron = await api.post('/v1/production/iron-after/start').set(auth).send({ bundleBarcodes: ['BD-ST-1'], rackCode: 'BDL-RT-B', machineBarcode: 'MC-IR-2' }).expect(httpStatus.OK);
-      expect(stickerIron.body[0].process).toBe('sticker');
-      const stickerDone = await api.post('/v1/production/iron-after/place').set(auth).send({ bundleBarcodes: ['BD-ST-1'], rackCode: 'BDL-RT' }).expect(httpStatus.OK);
-      expect(stickerDone.body[0].process).toBe('iron-after');
     },
     60000
   );

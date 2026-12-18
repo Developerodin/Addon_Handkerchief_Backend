@@ -22,8 +22,8 @@ const QC_PROCESSES = [
 const CORE_SEQUENCE = ['VTC', 'SEL', 'HM', 'VH', 'SPC', 'FLC', 'HH', 'ILC', 'THC', 'FQC', 'IRN'];
 
 const sequenceFor = (productionType) => {
-  if (productionType === 'embroidery') return [...CORE_SEQUENCE, 'EMB', 'EMT', 'IRA', 'FCH'];
-  if (productionType === 'sticker') return [...CORE_SEQUENCE, 'STK', 'IRA', 'FCH'];
+  if (productionType === 'embroidery') return [...CORE_SEQUENCE, 'EMB', 'EMT', 'FCH'];
+  if (productionType === 'sticker') return [...CORE_SEQUENCE, 'STK', 'FCH'];
   return [...CORE_SEQUENCE, 'FCH'];
 };
 

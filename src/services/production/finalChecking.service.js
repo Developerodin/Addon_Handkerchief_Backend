@@ -25,6 +25,9 @@ const ELIGIBLE = {
   rackCode: { $nin: ['', null] },
   $or: [
     { process: 'broken', route: 'normal' },
+    { process: 'embroidery-thread-cut' },
+    { process: 'sticker' },
+    // Legacy in-flight bundles that still show iron-after after IRA removal
     { process: 'iron-after' },
   ],
 };
@@ -54,8 +57,11 @@ async function bundleFromBody(body) {
  */
 function assertReadyForFinalChecking(bundle) {
   const normal = bundle.process === 'broken' && bundle.route === 'normal';
-  const after = bundle.process === 'iron-after';
-  if ((!normal && !after) || !bundle.rackCode) {
+  const afterRoute =
+    bundle.process === 'embroidery-thread-cut' ||
+    bundle.process === 'sticker' ||
+    bundle.process === 'iron-after';
+  if ((!normal && !afterRoute) || !bundle.rackCode) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not ready for final checking');
   }
 }

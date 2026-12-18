@@ -3,7 +3,7 @@ import ApiError from '../../utils/ApiError.js';
 import { CutPiece, ProductionOrder, ThreadUse } from '../../models/production.model.js';
 import Machine from '../../models/machine.model.js';
 import RawMaterial from '../../models/rawMaterial.model.js';
-import { rackOfType } from './bundleFloor.js';
+import { activeRack, rackOnFloor } from './bundleFloor.js';
 import { runTransaction, sessionOptions } from '../../utils/mongoTransaction.js';
 import { logPieces } from './pieceLog.js';
 import { txnEntityUpdate } from './floorTxn.js';
@@ -19,7 +19,8 @@ const fromHalfMoon = (piece) => piece.process === 'half-moon';
  * Active pieces rack, matched by code or barcode.
  * @param {string} scanned
  */
-const piecesRack = (scanned) => rackOfType(scanned, 'pieces', 'This rack is not for pieces');
+const anyPiecesRack = (scanned) => activeRack(scanned);
+const verticalHemRack = (scanned) => rackOnFloor(scanned, 'vertical-hem', 'Pick a vertical hemming rack');
 
 /**
  * Unique scanned piece barcodes.
@@ -132,7 +133,7 @@ export const startVerticalHem = async (body, _params, user) => {
   if (!machineBarcode) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine barcode is required');
   const machine = await Machine.findOne({ barcode: machineBarcode, status: 'active' });
   if (!machine) throw new ApiError(httpStatus.BAD_REQUEST, 'Machine not found');
-  const rack = await piecesRack(rackCode);
+  const rack = await anyPiecesRack(rackCode);
   const pieces = await CutPiece.find({ barcode: { $in: codes } });
   if (pieces.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece not found');
   for (const piece of pieces) {
@@ -177,7 +178,7 @@ export const placeVerticalHem = async (body, _params, user) => {
   const used = threadQuantity(body.threadQuantity);
   if (!codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece barcodes are required');
   if (!rackCode) throw new ApiError(httpStatus.BAD_REQUEST, 'Rack is required');
-  const rack = await piecesRack(rackCode);
+  const rack = await verticalHemRack(rackCode);
   const pieces = await CutPiece.find({ barcode: { $in: codes } });
   if (pieces.length !== codes.length) throw new ApiError(httpStatus.BAD_REQUEST, 'Piece not found');
   for (const piece of pieces) {

@@ -1,12 +1,11 @@
 /**
- * Dev: after embroidery-done, put bundle on Thread cutting → Upcoming (clears thread-cut + iron-after logs).
+ * Dev: after embroidery-done, put bundle on Thread cutting → Upcoming (clears thread-cut logs).
  * Usage: node scripts/rollback-bundle-for-embroidery-thread.js BD-8008A6BC
  */
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { PieceBundle, ProductionOrderLog } from '../src/models/production.model.js';
 import { upcomingEmbroideryThread } from '../src/services/production/embroideryThread.service.js';
-import { upcomingIronAfter } from '../src/services/production/ironAfter.service.js';
 
 dotenv.config();
 
@@ -39,9 +38,7 @@ const { deletedCount } = await ProductionOrderLog.deleteMany({
 });
 
 const thread = await upcomingEmbroideryThread();
-const iron = await upcomingIronAfter();
 console.log(`Rolled back ${barcode} -> process embroidery (rack ${bundle.rackCode})`);
-console.log(`Removed ${deletedCount} thread-cut / iron-after log(s)`);
+console.log(`Removed ${deletedCount} thread-cut / legacy iron-after log(s)`);
 console.log('Thread cut upcoming:', thread.results?.map((r) => r.barcode).join(', ') || '(none)');
-console.log('Iron after upcoming:', iron.results?.map((r) => r.barcode).join(', ') || '(none)');
 await mongoose.disconnect();

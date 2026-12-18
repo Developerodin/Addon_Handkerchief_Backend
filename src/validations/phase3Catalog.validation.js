@@ -9,30 +9,38 @@ import { DEVICE_TYPES } from '../models/deviceRegistry.model.js';
 
 const machineTypes = PROCESS_MACHINE_TYPES.filter((t) => t !== 'none');
 
+/** Tables must include capacity; machines may omit it. */
+const requireTableCapacity = (value, helpers) => {
+  if (value.equipmentRole === 'table' && (value.capacityPerShift === undefined || value.capacityPerShift === null)) {
+    return helpers.message('Capacity per shift is required for tables');
+  }
+  return value;
+};
+
 export const createMachine = {
-  body: Joi.object().keys({
-    name: Joi.string().required(),
-    code: Joi.string().allow(''),
-    machineType: Joi.string().valid(...machineTypes, '').allow(''),
-    makeModel: Joi.string().allow(''),
-    department: Joi.string().valid(...PROCESS_DEPARTMENTS, '').allow(''),
-    floor: Joi.string().allow(''),
-    equipmentRole: Joi.string().valid('machine', 'table'),
-    capacityPerShift: Joi.number().min(0),
-    maintenanceIntervalMonths: Joi.number().min(0),
-    lastMaintenanceDate: Joi.date().allow(null),
-    nextMaintenanceDate: Joi.date().allow(null),
-    maintenanceNotes: Joi.string().allow(''),
-    assignedSupervisor: Joi.string().custom(objectId).allow(null, ''),
-    assignedOperator: Joi.string().custom(objectId).allow(null, ''),
-    barcode: Joi.string().allow(''),
-    status: Joi.string().valid('active', 'inactive'),
-  }),
+  body: Joi.object()
+    .keys({
+      code: Joi.string().required().trim(),
+      machineType: Joi.string().valid(...machineTypes, '').allow(''),
+      makeModel: Joi.string().allow(''),
+      department: Joi.string().valid(...PROCESS_DEPARTMENTS, '').allow(''),
+      floor: Joi.string().allow(''),
+      equipmentRole: Joi.string().valid('machine', 'table'),
+      capacityPerShift: Joi.number().min(0),
+      maintenanceIntervalMonths: Joi.number().min(0),
+      lastMaintenanceDate: Joi.date().allow(null),
+      nextMaintenanceDate: Joi.date().allow(null),
+      maintenanceNotes: Joi.string().allow(''),
+      assignedSupervisor: Joi.string().custom(objectId).allow(null, ''),
+      assignedOperator: Joi.string().custom(objectId).allow(null, ''),
+      barcode: Joi.string().allow(''),
+      status: Joi.string().valid('active', 'inactive'),
+    })
+    .custom(requireTableCapacity),
 };
 
 export const getMachines = {
   query: Joi.object().keys({
-    name: Joi.string(),
     code: Joi.string(),
     machineType: Joi.string(),
     department: Joi.string(),
@@ -52,8 +60,7 @@ export const updateMachine = {
   params: Joi.object().keys({ machineId: Joi.string().custom(objectId) }),
   body: Joi.object()
     .keys({
-      name: Joi.string(),
-      code: Joi.string().allow(''),
+      code: Joi.string().trim(),
       machineType: Joi.string().valid(...machineTypes, '').allow(''),
       makeModel: Joi.string().allow(''),
       department: Joi.string().valid(...PROCESS_DEPARTMENTS, '').allow(''),
@@ -69,7 +76,8 @@ export const updateMachine = {
       barcode: Joi.string().allow(''),
       status: Joi.string().valid('active', 'inactive'),
     })
-    .min(1),
+    .min(1)
+    .custom(requireTableCapacity),
 };
 
 export const deleteMachine = { params: Joi.object().keys({ machineId: Joi.string().custom(objectId) }) };
@@ -141,7 +149,7 @@ export const getStorageRacks = {
 export const createProductionRack = {
   body: Joi.object().keys({
     code: Joi.string().required(),
-    name: Joi.string().required(),
+    name: Joi.string().allow(''),
     floor: Joi.string().allow(''),
     zone: Joi.string().allow(''),
     stockType: Joi.string().valid(...PRODUCTION_STOCK_TYPES),
@@ -207,12 +215,13 @@ export const deleteStorageRack = { params: Joi.object().keys({ rackId: Joi.strin
 
 export const createContainer = {
   body: Joi.object().keys({
-    code: Joi.string().required(),
-    name: Joi.string().required(),
+    code: Joi.string().allow(''),
+    name: Joi.string().allow(''),
     type: Joi.string().valid(...CONTAINER_TYPES),
+    tearWeight: Joi.number().min(0),
     capacity: Joi.number().min(0),
     barcode: Joi.string().allow(''),
-    department: Joi.string().valid(...PROCESS_DEPARTMENTS, '').allow(''),
+    department: Joi.string().allow(''),
     floor: Joi.string().allow(''),
     reusable: Joi.boolean(),
     status: Joi.string().valid('active', 'inactive'),
@@ -221,8 +230,16 @@ export const createContainer = {
 
 export const getContainers = {
   query: Joi.object().keys({
-    code: Joi.string(), name: Joi.string(), type: Joi.string(), status: Joi.string(),
-    search: Joi.string(), sortBy: Joi.string(), limit: Joi.number().integer(), page: Joi.number().integer(),
+    code: Joi.string(),
+    name: Joi.string(),
+    type: Joi.string(),
+    /** Catalog tabs: container = everything except trolley; trolley = type trolley only. */
+    kind: Joi.string().valid('container', 'trolley'),
+    status: Joi.string(),
+    search: Joi.string(),
+    sortBy: Joi.string(),
+    limit: Joi.number().integer(),
+    page: Joi.number().integer(),
   }),
 };
 
@@ -232,12 +249,13 @@ export const updateContainer = {
   params: Joi.object().keys({ containerId: Joi.string().custom(objectId) }),
   body: Joi.object()
     .keys({
-      code: Joi.string(),
-      name: Joi.string(),
+      code: Joi.string().allow(''),
+      name: Joi.string().allow(''),
       type: Joi.string().valid(...CONTAINER_TYPES),
+      tearWeight: Joi.number().min(0),
       capacity: Joi.number().min(0),
       barcode: Joi.string().allow(''),
-      department: Joi.string().valid(...PROCESS_DEPARTMENTS, '').allow(''),
+      department: Joi.string().allow(''),
       floor: Joi.string().allow(''),
       reusable: Joi.boolean(),
       status: Joi.string().valid('active', 'inactive'),

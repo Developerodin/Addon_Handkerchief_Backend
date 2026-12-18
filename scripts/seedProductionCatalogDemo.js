@@ -40,15 +40,14 @@ const FLOOR_PROCESSES = [
   { name: 'Embroidery', code: 'EMB', type: 'embroidery', department: 'embroidery', machineType: 'embroidery', floor: 'embroidery', sortOrder: 90 },
   { name: 'Thread cutting after embroidery', code: 'EMT', type: 'hemming', department: 'embroidery', machineType: 'none', floor: 'embroidery-thread-cut', threadConsuming: true, sortOrder: 100 },
   { name: 'Sticker', code: 'STK', type: 'packing', department: 'packing', machineType: 'none', floor: 'sticker', sortOrder: 110 },
-  { name: 'Ironing after route', code: 'IRA', type: 'ironing', department: 'ironing', machineType: 'ironing', floor: 'iron-after', sortOrder: 120 },
   { name: 'Final checking', code: 'FCH', type: 'checking', department: 'checking', machineType: 'none', floor: 'final-checking', qcCheckpoint: true, sortOrder: 130 },
 ];
 
 /** Shared cutting/hemming/QC/iron steps (matches Production sidebar). */
 const CORE_SEQUENCE = ['VTC', 'SEL', 'HM', 'VH', 'SPC', 'FLC', 'HH', 'ILC', 'THC', 'FQC', 'IRN'];
 const sequenceFor = (productionType) => {
-  if (productionType === 'embroidery') return [...CORE_SEQUENCE, 'EMB', 'EMT', 'IRA', 'FCH'];
-  if (productionType === 'sticker') return [...CORE_SEQUENCE, 'STK', 'IRA', 'FCH'];
+  if (productionType === 'embroidery') return [...CORE_SEQUENCE, 'EMB', 'EMT', 'FCH'];
+  if (productionType === 'sticker') return [...CORE_SEQUENCE, 'STK', 'FCH'];
   return [...CORE_SEQUENCE, 'FCH'];
 };
 

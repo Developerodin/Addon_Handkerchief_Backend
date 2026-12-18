@@ -19,7 +19,7 @@ export const PRODUCTION_STOCK_TYPES = [
 const productionRackSchema = mongoose.Schema(
   {
     code: { type: String, required: true, trim: true, uppercase: true },
-    name: { type: String, required: true, trim: true },
+    name: { type: String, trim: true, default: '' },
     location: { type: String, trim: true, uppercase: true, default: '' },
     floor: { type: String, trim: true, default: 'production' },
     zone: { type: String, trim: true, default: '' },
@@ -36,7 +36,10 @@ const productionRackSchema = mongoose.Schema(
 );
 
 productionRackSchema.index({ code: 1 }, { unique: true });
-productionRackSchema.pre('save', function setBarcode(next) {
+productionRackSchema.pre('save', function setBarcodeAndName(next) {
+  if (!this.name && this.code) {
+    this.name = this.code;
+  }
   if (!this.barcode && this.code) {
     this.barcode = this.code;
   }

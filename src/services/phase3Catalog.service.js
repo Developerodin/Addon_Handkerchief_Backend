@@ -12,7 +12,7 @@ export const machineService = createCatalogCrud(Machine, {
   uniqueField: 'code',
   populate: 'assignedSupervisor assignedOperator',
   extraUniqueFields: ['barcode'],
-  searchFields: ['name', 'code', 'barcode', 'machineType', 'makeModel', 'department', 'floor', 'maintenanceNotes'],
+  searchFields: ['code', 'barcode', 'machineType', 'makeModel', 'department', 'floor', 'maintenanceNotes'],
 });
 
 export const workerService = createCatalogCrud(Worker, {
@@ -34,11 +34,24 @@ export const productionRackService = createCatalogCrud(ProductionRack, {
   searchFields: ['code', 'name', 'floor', 'zone', 'stockType', 'barcode'],
 });
 
-export const containerService = createCatalogCrud(Container, {
+const containerCrud = createCatalogCrud(Container, {
   resourceName: 'Container',
   uniqueField: 'code',
+  extraUniqueFields: ['barcode'],
   searchFields: ['code', 'name', 'type', 'barcode', 'department', 'floor'],
 });
+
+/** Create without requiring code/name — model assigns auto name + id barcode. */
+export const containerService = {
+  ...containerCrud,
+  create: async (body) => {
+    const payload = { ...body };
+    delete payload.code;
+    delete payload.name;
+    delete payload.barcode;
+    return containerCrud.create(payload);
+  },
+};
 
 export const labelTemplateService = createCatalogCrud(LabelTemplate, {
   resourceName: 'Label template',

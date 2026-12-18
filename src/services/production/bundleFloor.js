@@ -39,6 +39,20 @@ export const rackOfType = async (scanned, stockType, message) => {
 };
 
 /**
+ * Active rack on a production floor (stock type ignored — catalog rows are often mistagged).
+ * @param {string} scanned
+ * @param {string} floor
+ * @param {string} message
+ */
+export const rackOnFloor = async (scanned, floor, message) => {
+  const rack = await activeRack(scanned);
+  if (rack.floor !== floor) {
+    throw new ApiError(httpStatus.BAD_REQUEST, message || 'Pick a rack for this floor');
+  }
+  return rack;
+};
+
+/**
  * Active bundle container.
  * @param {string} scanned
  */
@@ -49,7 +63,9 @@ export const bundleContainer = async (scanned) => {
     $or: [{ code: code.toUpperCase() }, { barcode: code }, { barcode: code.toUpperCase() }],
   });
   if (!container) throw new ApiError(httpStatus.BAD_REQUEST, 'Container not found');
-  if (container.type !== 'bundle') throw new ApiError(httpStatus.BAD_REQUEST, 'This container is not for bundles');
+  if (!['bundle', 'container'].includes(container.type)) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'This container is not for bundles');
+  }
   return container;
 };
 

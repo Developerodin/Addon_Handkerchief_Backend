@@ -103,7 +103,6 @@ describe('Catalog field gaps', () => {
       .post('/v1/machines')
       .set(authHeader)
       .send({
-        name: 'Cutter 1',
         code: `MC-${Date.now()}`,
         barcode: `BC-${Date.now()}`,
         assignedOperator: worker.body.id,
@@ -115,7 +114,7 @@ describe('Catalog field gaps', () => {
     await api
       .post('/v1/machines')
       .set(authHeader)
-      .send({ name: 'Cutter 2', code: `MC2-${Date.now()}`, barcode: machine.body.barcode })
+      .send({ code: `MC2-${Date.now()}`, barcode: machine.body.barcode })
       .expect(httpStatus.BAD_REQUEST);
 
     const rack = await api
@@ -128,9 +127,11 @@ describe('Catalog field gaps', () => {
     const container = await api
       .post('/v1/containers')
       .set(authHeader)
-      .send({ code: `CT-${Date.now()}`, name: 'Piece bin', type: 'pieces' })
+      .send({ type: 'bag', tearWeight: 0.412 })
       .expect(httpStatus.CREATED);
     expect(container.body.type).toBe('pieces');
+    expect(container.body.name).toMatch(/^Container\s+\d+$/i);
+    expect(container.body.barcode).toBe(container.body.id);
 
     const label = await api
       .post('/v1/label-templates')
