@@ -98,7 +98,17 @@ export const placeIron = async (body, _params, user) => {
       { rackCode: rack.code, machineBarcode: '', containerBarcode: '' },
       sessionOptions(session)
     );
-    await logBundles(bundles, { action: 'iron-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session);
+    await logBundles(
+      bundles,
+      {
+        action: 'iron-done',
+        fromLocation: bundles[0]?.machineBarcode || '',
+        toLocation: rack.code,
+        remarks: '',
+      },
+      user,
+      session
+    );
     const placed = await PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);
     await applyRouteBreak(placed, user, session);
     return PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);

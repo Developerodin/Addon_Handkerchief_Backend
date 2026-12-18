@@ -78,7 +78,17 @@ export const placeIronAfter = async (body, _params, user) => {
     filter: { barcode: { $in: codes } },
     update: { process: 'iron-after', rackCode: rack.code },
     afterUpdate: (session) =>
-      logBundles(bundles, { action: 'iron-after-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session),
+      logBundles(
+        bundles,
+        {
+          action: 'iron-after-done',
+          fromLocation: bundles[0]?.machineBarcode || '',
+          toLocation: rack.code,
+          remarks: '',
+        },
+        user,
+        session
+      ),
     load: (session) => PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined),
   });
 };

@@ -146,6 +146,7 @@ export const upcomingFinalChecking = async () => {
  */
 async function applyFinalCheckingPass(bundle, passGoodQty, body, user, session) {
   let rackCode = '';
+  const fromLocation = bundle.rackCode || bundle.machineBarcode || '';
   if (passGoodQty > 0) {
     const rack = await rackOfType(body.rackCode, 'packing', 'This rack is not for packing');
     rackCode = rack.code;
@@ -161,7 +162,7 @@ async function applyFinalCheckingPass(bundle, passGoodQty, body, user, session) 
   const defect = Number(body._defectQty) || 0;
   await logBundles(
     [bundle],
-    { action: PASS_ACTION, fromLocation: '', toLocation: rackCode, remarks: `defect ${defect}` },
+    { action: PASS_ACTION, fromLocation, toLocation: rackCode, remarks: `defect ${defect}` },
     user,
     session
   );

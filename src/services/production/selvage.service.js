@@ -136,7 +136,17 @@ export const placeSelvage = async (body, _params, user) => {
     filter: { barcode: { $in: codes } },
     update: { process: 'selvage', status: 'on-rack', rackCode: rack.code },
     afterUpdate: (session) =>
-      logPieces(pieces, { action: 'selvage-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session),
+      logPieces(
+        pieces,
+        {
+          action: 'selvage-done',
+          fromLocation: pieces[0]?.machineBarcode || '',
+          toLocation: rack.code,
+          remarks: '',
+        },
+        user,
+        session
+      ),
     load: (session) => CutPiece.find({ barcode: { $in: codes } }).session(session || undefined),
   });
 };

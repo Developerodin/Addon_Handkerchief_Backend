@@ -25,6 +25,9 @@ const CUT_MACHINE = process.env.CUT_MACHINE || 'VTC-MCH-01';
 const SELVAGE_MACHINE = process.env.SELVAGE_MACHINE || 'SEL-MCH-01';
 const HALF_MOON_MACHINE = process.env.HALF_MOON_MACHINE || 'HM-MCH-01';
 
+/** Actor stamped on order logs so walk steps are not anonymous. */
+const WALK_USER = { id: 'walk-script', name: 'Walk Script' };
+
 /**
  * Logs a step with optional detail.
  * @param {string} message
@@ -108,7 +111,7 @@ async function issueEnoughFabric(order, line) {
         rollBarcode: roll.barcode,
         eventId: `walk-issue-${order.orderNumber}-${roll.barcode}`,
       },
-      null
+      WALK_USER
     );
     issued.push(roll.barcode);
     metres += Number(roll.currentQtyMeters ?? roll.qtyMeters) || 0;
@@ -132,10 +135,10 @@ async function makeRollReadyToCut(orderId, rollBarcode) {
     return;
   }
   if (!roll.productionRackCode) {
-    await placeIssuedRoll({ orderId, rollBarcode, rackCode: ROLL_RACK }, {}, null);
+    await placeIssuedRoll({ orderId, rollBarcode, rackCode: ROLL_RACK }, {}, WALK_USER);
     log('roll on validity rack', { rollBarcode, rack: ROLL_RACK });
   }
-  await passRollQc({ orderId, rollBarcode, remarks: 'walk to vertical hem' }, {}, null);
+  await passRollQc({ orderId, rollBarcode, remarks: 'walk to vertical hem' }, {}, WALK_USER);
   log('roll valid', rollBarcode);
 }
 
@@ -148,13 +151,13 @@ async function makeRollReadyToCut(orderId, rollBarcode) {
 async function cutAndRack(orderId, rollBarcode) {
   let pieces = await CutPiece.find({ orderId, rollBarcode }).sort({ createdAt: 1 });
   if (!pieces.length) {
-    const created = await cutRoll({ orderId, rollBarcode, machineBarcode: CUT_MACHINE }, {}, null);
+    const created = await cutRoll({ orderId, rollBarcode, machineBarcode: CUT_MACHINE }, {}, WALK_USER);
     pieces = created;
     log('vertical cut', pieces.map((piece) => piece.barcode));
   }
   const waiting = pieces.filter((piece) => piece.status === 'cut').map((piece) => piece.barcode);
   if (waiting.length) {
-    await placePieces({ pieceBarcodes: waiting, rackCode: SELVAGE_RACK }, {}, null);
+    await placePieces({ pieceBarcodes: waiting, rackCode: SELVAGE_RACK }, {}, WALK_USER);
     log('pieces on selvage rack', { rack: SELVAGE_RACK, pieces: waiting });
   }
   return pieces.map((piece) => piece.barcode);
@@ -169,21 +172,21 @@ async function walkPieceToVerticalHem(barcode) {
   if (!piece) throw new Error(`Piece ${barcode} not found`);
 
   if ((!piece.process || piece.process === 'vertical-cut') && piece.status === 'on-rack') {
-    await startSelvage({ pieceBarcodes: [barcode], rackCode: piece.rackCode, machineBarcode: SELVAGE_MACHINE }, {}, null);
+    await startSelvage({ pieceBarcodes: [barcode], rackCode: piece.rackCode, machineBarcode: SELVAGE_MACHINE }, {}, WALK_USER);
     piece = await CutPiece.findOne({ barcode });
   }
   if ((!piece.process || piece.process === 'vertical-cut') && piece.status === 'in-work') {
-    await placeSelvage({ pieceBarcodes: [barcode], rackCode: HALF_MOON_RACK }, {}, null);
+    await placeSelvage({ pieceBarcodes: [barcode], rackCode: HALF_MOON_RACK }, {}, WALK_USER);
     piece = await CutPiece.findOne({ barcode });
     log('selvage done', barcode);
   }
 
   if (piece.process === 'selvage' && piece.status === 'on-rack') {
-    await startHalfMoon({ pieceBarcodes: [barcode], rackCode: piece.rackCode, machineBarcode: HALF_MOON_MACHINE }, {}, null);
+    await startHalfMoon({ pieceBarcodes: [barcode], rackCode: piece.rackCode, machineBarcode: HALF_MOON_MACHINE }, {}, WALK_USER);
     piece = await CutPiece.findOne({ barcode });
   }
   if (piece.process === 'selvage' && piece.status === 'in-work') {
-    await placeHalfMoon({ pieceBarcodes: [barcode], rackCode: VERTICAL_HEM_RACK }, {}, null);
+    await placeHalfMoon({ pieceBarcodes: [barcode], rackCode: VERTICAL_HEM_RACK }, {}, WALK_USER);
     piece = await CutPiece.findOne({ barcode });
     log('half moon done', { barcode, rack: VERTICAL_HEM_RACK });
   }
@@ -203,7 +206,7 @@ async function main() {
     let order = await ProductionOrder.findOne({ orderNumber: ORDER_NUMBER });
     if (!order) throw new Error(`Order ${ORDER_NUMBER} not found`);
     if (order.status === 'pending') {
-      await releaseDraft(order.id, { confirm: true }, null);
+      await releaseDraft(order.id, { confirm: true }, WALK_USER);
       order = await ProductionOrder.findById(order.id);
       log('released', ORDER_NUMBER);
     }
@@ -216,7 +219,7 @@ async function main() {
       await makeRollReadyToCut(String(order.id), rollBarcode);
     }
     if (line.fabricIssueStatus !== 'completed') {
-      await completeFabricIssue({ status: 'completed' }, { orderId: String(order.id), lineId: String(line.id) }, null);
+      await completeFabricIssue({ status: 'completed' }, { orderId: String(order.id), lineId: String(line.id) }, WALK_USER);
       log('fabric issue complete');
     }
 

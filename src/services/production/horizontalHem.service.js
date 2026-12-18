@@ -289,7 +289,17 @@ export const placeHorizontalHem = async (body, _params, user) => {
       { process: 'horizontal-hem', rackCode: rack.code },
       sessionOptions(session)
     );
-    await logBundles(bundles, { action: 'horizontal-hem-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session);
+    await logBundles(
+      bundles,
+      {
+        action: 'horizontal-hem-done',
+        fromLocation: bundles[0]?.machineBarcode || '',
+        toLocation: rack.code,
+        remarks: '',
+      },
+      user,
+      session
+    );
     return PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);
   });
 };

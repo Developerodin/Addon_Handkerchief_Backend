@@ -413,6 +413,8 @@ export async function completeFabricIssue(body, params, user) {
           orderId: order.id,
           entityType: 'order',
           entityCode: article || String(line.id),
+          fromLocation: 'store',
+          toLocation: 'floor',
           remarks: article ? `Fabric issue complete for ${article}` : 'Fabric issue complete',
         },
         user,
@@ -453,6 +455,8 @@ export async function bypassFabricIssueForOrder(orderId, user) {
       orderId: order.id,
       entityType: 'order',
       entityCode: order.orderNumber || String(order.id),
+      fromLocation: 'store',
+      toLocation: 'floor',
       remarks: 'Fabric issue bypassed without roll scans',
     },
     user

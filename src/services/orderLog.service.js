@@ -3,12 +3,18 @@ import { sessionOptions } from '../utils/mongoTransaction.js';
 
 /**
  * Name and id stored on an activity row. Missing user stays blank.
+ * Accepts mongoose docs, lean users, and plain actor payloads from scripts.
  * @param {object | null | undefined} user
  */
-export const actorOf = (user) => ({
-  userId: user ? String(user.id || user._id || '') : '',
-  userName: user?.name || user?.email || '',
-});
+export const actorOf = (user) => {
+  if (!user) return { userId: '', userName: '' };
+  const id = user.id || user._id || user.userId || '';
+  const name = user.name || user.userName || user.fullName || user.displayName || user.email || '';
+  return {
+    userId: id ? String(id) : '',
+    userName: String(name || '').trim(),
+  };
+};
 
 /**
  * Appends one activity row. Store events may omit orderId.

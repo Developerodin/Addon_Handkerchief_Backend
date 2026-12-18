@@ -87,7 +87,17 @@ export const placeOnRack = async ({ body, user, accept, nextProcess, action, thr
       { process: nextProcess, rackCode: rack.code, machineBarcode: '', containerBarcode: '' },
       sessionOptions(session)
     );
-    await logBundles(bundles, { action, fromLocation: '', toLocation: rack.code, remarks: threadRole ? String(used) : '' }, user, session);
+    await logBundles(
+      bundles,
+      {
+        action,
+        fromLocation: bundles[0]?.machineBarcode || bundles[0]?.rackCode || '',
+        toLocation: rack.code,
+        remarks: threadRole ? String(used) : '',
+      },
+      user,
+      session
+    );
     return PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);
   });
 };

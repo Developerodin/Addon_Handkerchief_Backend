@@ -204,7 +204,17 @@ export const placeVerticalHem = async (body, _params, user) => {
       { process: 'vertical-hem', status: 'on-rack', rackCode: rack.code },
       sessionOptions(session)
     );
-    await logPieces(pieces, { action: 'vertical-hem-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session);
+    await logPieces(
+      pieces,
+      {
+        action: 'vertical-hem-done',
+        fromLocation: pieces[0]?.machineBarcode || '',
+        toLocation: rack.code,
+        remarks: '',
+      },
+      user,
+      session
+    );
     return CutPiece.find({ barcode: { $in: codes } }).session(session || undefined);
   });
 };

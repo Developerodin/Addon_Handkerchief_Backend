@@ -329,10 +329,92 @@ export const rollsOnRack = async (rackCode) => {
 };
 
 /**
+ * Start action that usually precedes a done/place row (used to fill blank fromLocation).
+ */
+const START_ACTION_FOR = {
+  'selvage-done': 'selvage-start',
+  'half-moon-done': 'half-moon-start',
+  'vertical-hem-done': 'vertical-hem-start',
+  'horizontal-hem-done': 'horizontal-hem-start',
+  'thread-cut-done': 'thread-cut-start',
+  'embroidery-done': 'embroidery-start',
+  'embroidery-thread-cut-done': 'embroidery-thread-start',
+  'iron-done': 'iron-start',
+  'iron-after-done': 'iron-after-start',
+  'iron-after-start': 'embroidery-thread-cut-done',
+  'bundle-place': 'single-piece-cut',
+  'piece-place': 'vertical-cut',
+  'single-piece-cut': 'single-piece-start',
+};
+
+const STATIONARY_ACTIONS = new Set([
+  'bundle-check',
+  'bundle-check-inspect',
+  'final-qc',
+  'final-qc-inspect',
+  'final-checking',
+  'final-checking-inspect',
+  'fabric-issue-complete',
+  'fabric-issue-bypass',
+]);
+
+/**
+ * Fills blank from/to on older rows using the entity's prior movement, for display only.
+ * @param {object[]} rows
+ * @param {string} [orderId]
+ */
+const enrichOrderLogLocations = async (rows, orderId) => {
+  const json = rows.map((row) => (typeof row.toJSON === 'function' ? row.toJSON() : { ...row }));
+  const need = json.filter((row) => row.entityCode && (!row.fromLocation || !row.toLocation));
+  if (!need.length) return json;
+
+  const codes = [...new Set(need.map((row) => row.entityCode))];
+  const priorFilter = {
+    entityCode: { $in: codes },
+    $or: [{ toLocation: { $nin: ['', null] } }, { fromLocation: { $nin: ['', null] } }],
+  };
+  if (orderId) priorFilter.orderId = orderId;
+  const priors = await ProductionOrderLog.find(priorFilter)
+    .select('entityCode action fromLocation toLocation at')
+    .sort({ at: -1 })
+    .limit(2000)
+    .lean();
+
+  return json.map((row) => {
+    if (!row.entityCode || (row.fromLocation && row.toLocation)) return row;
+    const at = row.at ? new Date(row.at).getTime() : 0;
+    const earlier = priors.filter(
+      (prior) => prior.entityCode === row.entityCode && (!at || new Date(prior.at).getTime() <= at)
+    );
+
+    let fromLocation = row.fromLocation || '';
+    let toLocation = row.toLocation || '';
+
+    if (STATIONARY_ACTIONS.has(row.action)) {
+      const prior = earlier.find((item) => item.toLocation || item.fromLocation);
+      const loc = prior?.toLocation || prior?.fromLocation || '';
+      if (!fromLocation) fromLocation = loc;
+      if (!toLocation) toLocation = loc || fromLocation;
+    }
+
+    if (!fromLocation) {
+      const startAction = START_ACTION_FOR[row.action];
+      const prior =
+        (startAction && earlier.find((item) => item.action === startAction && item.toLocation)) ||
+        earlier.find((item) => item.toLocation && item.action !== row.action);
+      if (prior?.toLocation) fromLocation = prior.toLocation;
+    }
+
+    if (!fromLocation && !toLocation) return row;
+    return { ...row, fromLocation, toLocation };
+  });
+};
+
+/**
  * Activity rows for one order or the whole floor. Filters are user, action, entity, and dates.
  * @param {object} query
  */
-export const listOrderLogs = (query) => {
+export const listOrderLogs = async (query) => {
   const filter = {};
   if (query.orderId) filter.orderId = query.orderId;
   if (query.userId) filter.userId = query.userId;
@@ -340,7 +422,11 @@ export const listOrderLogs = (query) => {
   if (query.entityType) filter.entityType = query.entityType;
   const at = dateRange(query);
   if (at) filter.at = at;
-  return pageOf(ProductionOrderLog, filter, query);
+  const page = await pageOf(ProductionOrderLog, filter, query);
+  return {
+    ...page,
+    results: await enrichOrderLogLocations(page.results, query.orderId),
+  };
 };
 
 /**

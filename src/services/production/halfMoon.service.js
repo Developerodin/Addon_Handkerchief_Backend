@@ -143,7 +143,17 @@ export const placeHalfMoon = async (body, _params, user) => {
     filter: { barcode: { $in: codes } },
     update: { process: 'half-moon', status: 'on-rack', rackCode: rack.code },
     afterUpdate: (session) =>
-      logPieces(pieces, { action: 'half-moon-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session),
+      logPieces(
+        pieces,
+        {
+          action: 'half-moon-done',
+          fromLocation: pieces[0]?.machineBarcode || '',
+          toLocation: rack.code,
+          remarks: '',
+        },
+        user,
+        session
+      ),
     load: (session) => CutPiece.find({ barcode: { $in: codes } }).session(session || undefined),
   });
 };

@@ -288,7 +288,7 @@ export const placePieces = async (body, _params, user) => {
         entityType: 'roll',
         entityCode: pieces[0].rollBarcode,
         quantity: pieces.length,
-        fromLocation: containerBarcode,
+        fromLocation: containerBarcode || pieces[0].machineBarcode || 'vertical-cut',
         toLocation: rack.code,
         remarks: '',
       },

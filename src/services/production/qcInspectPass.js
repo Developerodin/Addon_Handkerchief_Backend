@@ -176,6 +176,8 @@ export const saveGradeInspection = async ({
       entityType: 'bundle',
       entityCode: bundle.barcode,
       quantity: inspectionGoodQty,
+      fromLocation: bundle.rackCode || '',
+      toLocation: bundle.rackCode || '',
       remarks: grades.map((g) => `${g.code} ${g.qty}`).join(' ') || 'no defects',
     },
     user,
@@ -194,7 +196,7 @@ export const saveGradePass = async ({
   user,
   session,
   inspectedFlag,
-  passAction,
+  passAction: _passAction,
   applyPass,
 }) => {
   if (!bundle[inspectedFlag]) {
@@ -232,19 +234,7 @@ export const saveGradePass = async ({
   inspection.passedBy = actorLabel(user);
   await inspection.save(sessionOptions(session));
 
+  // applyPass owns the pass activity row (avoids a duplicate final-qc / final-checking log).
   await applyPass(bundle, passGoodQty, body, session);
-
-  await writeOrderLog(
-    {
-      action: passAction,
-      orderId: bundle.orderId,
-      entityType: 'bundle',
-      entityCode: bundle.barcode,
-      quantity: passGoodQty,
-      remarks: `added ${goodAddedQty} defects ${inspection.defectQty || 0}`,
-    },
-    user,
-    session
-  );
   return inspection;
 };

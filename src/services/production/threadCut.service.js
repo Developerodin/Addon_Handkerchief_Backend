@@ -140,7 +140,17 @@ export const placeThreadCut = async (body, _params, user) => {
     filter: { barcode: { $in: codes } },
     update: { process: 'thread-cut', rackCode: rack.code },
     afterUpdate: (session) =>
-      logBundles(bundles, { action: 'thread-cut-done', fromLocation: '', toLocation: rack.code, remarks: '' }, user, session),
+      logBundles(
+        bundles,
+        {
+          action: 'thread-cut-done',
+          fromLocation: bundles[0]?.machineBarcode || '',
+          toLocation: rack.code,
+          remarks: '',
+        },
+        user,
+        session
+      ),
     load: (session) => PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined),
   });
 };
