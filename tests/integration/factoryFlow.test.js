@@ -1390,7 +1390,7 @@ describe('Factory flow', () => {
       const insp = await api
         .post('/v1/quality/final-qc/inspect')
         .set(auth)
-        .send({ bundleId: String(bundleRow.id), long: 1, hemming: 0, sporting: 0, diving: 0, rejection: 0 })
+        .send({ bundleId: String(bundleRow.id), long: 1, hemming: 0, sporting: 0, viving: 0, rejection: 0 })
         .expect(httpStatus.CREATED);
       expect(insp.body.inspectionGoodQty).toBe(59);
       expect(insp.body.phase).toBe('inspected');
@@ -1425,12 +1425,12 @@ describe('Factory flow', () => {
       await api
         .post('/v1/quality/final-qc')
         .set(auth)
-        .send({ bundleBarcode: 'BD-FQ-1', long: 0, hemming: 0, sporting: 0, diving: 0, rejection: 61 })
+        .send({ bundleBarcode: 'BD-FQ-1', long: 0, hemming: 0, sporting: 0, viving: 0, rejection: 61 })
         .expect(httpStatus.BAD_REQUEST);
       const held = await api
         .post('/v1/quality/final-qc')
         .set(auth)
-        .send({ bundleBarcode: 'BD-FQ-1', long: 0, hemming: 0, sporting: 0, diving: 0, rejection: 60 })
+        .send({ bundleBarcode: 'BD-FQ-1', long: 0, hemming: 0, sporting: 0, viving: 0, rejection: 60 })
         .expect(httpStatus.OK);
       expect(held.body.process).toBe('final-qc-defect');
       expect(held.body.finalGood).toBe(0);
@@ -1453,7 +1453,7 @@ describe('Factory flow', () => {
       const checked = await api
         .post('/v1/quality/final-qc')
         .set(auth)
-        .send({ bundleBarcode: 'BD-IR-1', long: 2, hemming: 0, sporting: 0, diving: 0, rejection: 0 })
+        .send({ bundleBarcode: 'BD-IR-1', long: 2, hemming: 0, sporting: 0, viving: 0, rejection: 0 })
         .expect(httpStatus.OK);
       expect(checked.body.process).toBe('final-qc');
       expect(checked.body.finalGood).toBe(58);

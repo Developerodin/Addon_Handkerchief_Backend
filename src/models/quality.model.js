@@ -65,6 +65,6 @@ export const DEFAULT_GRADES = [
   { code: 'long', name: 'Long' },
   { code: 'hemming', name: 'Hemming' },
   { code: 'sporting', name: 'Sporting' },
-  { code: 'diving', name: 'Diving' },
+  { code: 'viving', name: 'Viving' },
   { code: 'rejection', name: 'Rejection' },
 ];

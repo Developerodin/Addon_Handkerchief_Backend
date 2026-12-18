@@ -5,7 +5,7 @@ import { ProductionOrder } from '../../models/production.model.js';
 import { actorOf, writeOrderLog } from '../orderLog.service.js';
 import { sessionOptions } from '../../utils/mongoTransaction.js';
 
-export const FINAL_QC_GRADES = ['long', 'hemming', 'sporting', 'diving', 'rejection'];
+export const FINAL_QC_GRADES = ['long', 'hemming', 'sporting', 'viving', 'rejection'];
 
 /**
  * @param {unknown} value

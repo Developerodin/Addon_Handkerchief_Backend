@@ -425,7 +425,7 @@ async function finalQcIronNormal(bundleBarcode, { long = 0 } = {}) {
     long,
     hemming: 0,
     sporting: 0,
-    diving: 0,
+    viving: 0,
     rejection: 0,
   });
   if (long > 0) {
@@ -635,7 +635,7 @@ async function run() {
       long: 0,
       hemming: 0,
       sporting: 0,
-      diving: 0,
+      viving: 0,
       rejection: BUNDLE_SIZE,
       racks: { rejection: RACK_BUNDLE_B },
     });

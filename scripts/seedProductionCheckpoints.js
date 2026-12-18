@@ -95,7 +95,7 @@ const FEATURES = [
   ['Thread cutting', 'Place on rack', 'Put the bundles back on a bundles rack.'],
   ['Final QC', 'Upcoming bundles', 'Bundles waiting for final QC at /quality/final-qc.'],
   ['Final QC', 'Scan bundle', 'Open a bundle by scanning its barcode.'],
-  ['Final QC', 'Grade counts', 'Save good, long, hemming, sporting, diving, and rejection. The counts must sum to the bundle quantity.'],
+  ['Final QC', 'Grade counts', 'Save good, long, hemming, sporting, viving, and rejection. The counts must sum to the bundle quantity.'],
   ['Final QC', 'Grade racks', 'Each grade can go to its own rack.'],
   ['Ironing', 'Upcoming bundles', 'Good bundles on a rack after final QC at /production/floor/iron.'],
   ['Move to ground', 'Scan bundle', 'Open a bundle that is ready for the ground floor.'],
