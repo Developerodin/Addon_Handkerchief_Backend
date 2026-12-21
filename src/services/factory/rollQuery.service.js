@@ -10,7 +10,7 @@ import { issuedBarcodeSet } from './rollBalance.js';
 export const listRolls = async (query) => {
   const filter = searchFilter(query, ['barcode', 'rollCode', 'receivedLotNumber', 'fabricName']);
   if (query.weighed === '1') filter.netWeight = { $gt: 0 };
-  const page = await pageOf(FabricRoll, filter, query);
+  const page = await pageOf(FabricRoll, filter, query, 500);
   const results = page.results;
   const barcodes = results.map((roll) => roll.barcode);
   const [receivedDates, locations, issued] = await Promise.all([

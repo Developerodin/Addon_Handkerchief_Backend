@@ -51,10 +51,11 @@ const ensureOrderNumbers = async (Model) => {
  * @param {import('mongoose').Model} Model
  * @param {object} filter
  * @param {{ page?: string, limit?: string, sort?: string }} query
+ * @param {number} [maxLimit=100] Upper bound for the page size. Roll process needs more than 100.
  */
-export const pageOf = async (Model, filter, query) => {
+export const pageOf = async (Model, filter, query, maxLimit = 100) => {
   await ensureOrderNumbers(Model);
-  const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 20));
+  const limit = Math.min(maxLimit, Math.max(1, parseInt(query.limit, 10) || 20));
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const skip = (page - 1) * limit;
   const sort = query.sort === 'createdAt:asc' ? { createdAt: 1 } : { createdAt: -1 };
