@@ -86,10 +86,12 @@ const packagingBomItemSchema = mongoose.Schema({
 
 const productSchema = mongoose.Schema(
   {
+    /** Optional product name. Material Code is the required identifier. */
     name: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
+      default: '',
     },
     softwareCode: {
       type: String,
@@ -118,10 +120,12 @@ const productSchema = mongoose.Schema(
       trim: true,
       default: '',
     },
+    /** Optional factory code */
     factoryCode: {
       type: String,
       required: false,
       trim: true,
+      default: '',
     },
     hsnCode: {
       type: String,
@@ -140,7 +144,10 @@ const productSchema = mongoose.Schema(
       trim: true,
       default: '',
     },
-    /** Free-text material code entered on the item general form */
+    /**
+     * Free-text material code entered on the item general form.
+     * Required by the product API on create. Schema stays optional so legacy rows can still be saved.
+     */
     materialCode: {
       type: String,
       required: false,
@@ -152,6 +159,22 @@ const productSchema = mongoose.Schema(
         type: mongoose.SchemaTypes.ObjectId,
         ref: 'StyleCode',
         required: false,
+      },
+    ],
+    /** Per-item style order. Sort No 1 is the newest style for this item. */
+    styleCodeSorts: [
+      {
+        styleCode: {
+          type: mongoose.SchemaTypes.ObjectId,
+          ref: 'StyleCode',
+          required: true,
+        },
+        sortNo: {
+          type: Number,
+          required: true,
+          min: 1,
+        },
+        _id: false,
       },
     ],
     productionType: {
@@ -232,7 +255,16 @@ productSchema.pre('save', async function syncBomNames(next) {
 });
 
 /** Search / picker indexes — keep list+search fast at 10k+ products */
-productSchema.index({ materialCode: 1 });
+/** Material Code is the factory's unique item key. Blank legacy codes are ignored. */
+productSchema.index(
+  { materialCode: 1 },
+  {
+    unique: true,
+    name: 'materialCode_unique',
+    collation: { locale: 'en', strength: 2 },
+    partialFilterExpression: { materialCode: { $gt: '' } },
+  }
+);
 productSchema.index({ factoryCode: 1 });
 productSchema.index({ name: 1 });
 productSchema.index({ knittingCode: 1 });

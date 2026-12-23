@@ -9,9 +9,9 @@ const bomItemSchema = Joi.object().keys({
 export const createStyleCodePairs = {
   body: Joi.object().keys({
     pairStyleCode: Joi.string().trim().required(),
-    eanCode: Joi.string().trim().required(),
-    mrp: Joi.number().required().min(0),
-    pack: Joi.number().integer().min(1).required(),
+    eanCode: Joi.string().trim().allow(''),
+    mrp: Joi.number().min(0).allow(null, ''),
+    pack: Joi.number().integer().min(1).allow(null, ''),
     status: Joi.string().valid('active', 'inactive'),
     styleCodes: Joi.array().items(Joi.string().custom(objectId)),
     bom: Joi.array().items(bomItemSchema),
@@ -43,9 +43,9 @@ export const updateStyleCodePairs = {
   body: Joi.object()
     .keys({
       pairStyleCode: Joi.string().trim(),
-      eanCode: Joi.string().trim(),
-      mrp: Joi.number().min(0),
-      pack: Joi.number().integer().min(1),
+      eanCode: Joi.string().trim().allow(''),
+      mrp: Joi.number().min(0).allow(null, ''),
+      pack: Joi.number().integer().min(1).allow(null, ''),
       status: Joi.string().valid('active', 'inactive'),
       styleCodes: Joi.array().items(Joi.string().custom(objectId)),
       bom: Joi.array().items(bomItemSchema),
@@ -65,9 +65,9 @@ export const bulkImportStyleCodePairs = {
       .items(
         Joi.object().keys({
           pairStyleCode: Joi.string().trim().required(),
-          eanCode: Joi.string().trim().required(),
-          mrp: Joi.number().required().min(0),
-          pack: Joi.number().integer().min(1).required(),
+          eanCode: Joi.string().trim().allow(''),
+          mrp: Joi.number().min(0).allow(null, ''),
+          pack: Joi.number().integer().min(1).allow(null, ''),
           status: Joi.string().valid('active', 'inactive'),
           styleCodes: Joi.array().items(Joi.string()),
           bom: Joi.array().items(bomItemSchema),

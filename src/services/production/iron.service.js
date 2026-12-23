@@ -7,15 +7,28 @@ import { applyRouteBreak } from './bundleBreak.service.js';
 
 const waitingAfterQc = {
   closed: true,
-  process: 'final-qc',
   finalGood: { $gt: 0 },
   rackCode: { $nin: ['', null] },
+  $or: [
+    { process: 'final-qc', route: { $ne: 'embroidery' } },
+    { process: 'embroidery-thread-cut' },
+  ],
 };
 
 const onIron = {
-  process: 'final-qc',
+  process: { $in: ['final-qc', 'embroidery-thread-cut'] },
   rackCode: { $in: ['', null] },
   machineBarcode: { $nin: ['', null] },
+};
+
+/**
+ * Embroidery bundles are ironed after thread cutting after embroidery.
+ * Other bundles are ironed after final QC.
+ * @param {object} bundle
+ */
+const waitingForIron = (bundle) => {
+  if (bundle.process === 'embroidery-thread-cut') return true;
+  return bundle.process === 'final-qc' && bundle.route !== 'embroidery';
 };
 
 /**
@@ -25,8 +38,8 @@ export const upcomingIron = async () =>
   boardFor(
     waitingAfterQc,
     onIron,
-    { process: { $in: ['ironed', 'broken'] } },
-    { process: { $in: ['ironed', 'broken'] }, rackCode: { $nin: ['', null] } },
+    { process: { $in: ['ironed', 'broken', 'iron-after'] } },
+    { process: { $in: ['ironed', 'broken', 'iron-after'] }, rackCode: { $nin: ['', null] } },
     ['iron-done', 'bundle-break', 'iron-start']
   );
 
@@ -50,8 +63,8 @@ export const startIron = async (body, _params, user) => {
     if (bundle.process === 'ironed') {
       throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is already ironed');
     }
-    if (bundle.process !== 'final-qc' || !(bundle.finalGood > 0) || !bundle.rackCode) {
-      throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not waiting for ironing after final QC');
+    if (!waitingForIron(bundle) || !(bundle.finalGood > 0) || !bundle.rackCode) {
+      throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not waiting for ironing');
     }
     if (bundle.rackCode !== rack.code) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not on that rack');
@@ -88,16 +101,26 @@ export const placeIron = async (body, _params, user) => {
   const bundles = await loadBundles(codes);
   for (const bundle of bundles) {
     if (bundle.process === 'ironed') throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is already ironed');
-    if (bundle.process !== 'final-qc' || bundle.rackCode || !bundle.machineBarcode) {
+    if (!waitingForIron(bundle) || bundle.rackCode || !bundle.machineBarcode) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not on the iron');
     }
   }
+  const afterEmbroidery = bundles
+    .filter((bundle) => bundle.process === 'embroidery-thread-cut')
+    .map((bundle) => bundle.barcode);
   return runTransaction(async (session) => {
     await PieceBundle.updateMany(
       { barcode: { $in: codes } },
       { rackCode: rack.code, machineBarcode: '', containerBarcode: '' },
       sessionOptions(session)
     );
+    if (afterEmbroidery.length) {
+      await PieceBundle.updateMany(
+        { barcode: { $in: afterEmbroidery } },
+        { process: 'iron-after', route: 'embroidery' },
+        sessionOptions(session)
+      );
+    }
     await logBundles(
       bundles,
       {
@@ -110,7 +133,8 @@ export const placeIron = async (body, _params, user) => {
       session
     );
     const placed = await PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);
-    await applyRouteBreak(placed, user, session);
+    const beforeEmbroidery = placed.filter((bundle) => bundle.process !== 'iron-after');
+    if (beforeEmbroidery.length) await applyRouteBreak(beforeEmbroidery, user, session);
     return PieceBundle.find({ barcode: { $in: codes } }).session(session || undefined);
   });
 };

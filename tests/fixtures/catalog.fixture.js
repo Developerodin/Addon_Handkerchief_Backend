@@ -79,6 +79,7 @@ export const buildStyleCodePairsPayload = ({ styleCodeIds = [], overrides = {} }
 
 export const buildProductPayload = ({ categoryId, styleCodeId, processId, rawMaterialId, overrides = {} }) => ({
   name: `Product ${suffix()}`,
+  materialCode: `MAT-${suffix()}`,
   softwareCode: `SW-${suffix()}`,
   productionType: 'internal',
   description: 'Test product',

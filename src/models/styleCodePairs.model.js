@@ -7,24 +7,26 @@ const styleCodePairsSchema = mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      unique: true,
     },
     eanCode: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
+      default: '',
     },
     mrp: {
       type: Number,
-      required: true,
+      required: false,
       min: 0,
+      default: null,
     },
     pack: {
       type: Number,
-      required: true,
+      required: false,
       min: 1,
+      default: null,
       validate: {
-        validator: Number.isInteger,
+        validator: (value) => value == null || Number.isInteger(value),
         message: 'pack must be an integer',
       },
     },
@@ -43,6 +45,15 @@ const styleCodePairsSchema = mongoose.Schema(
   },
   {
     timestamps: true,
+  }
+);
+
+styleCodePairsSchema.index(
+  { pairStyleCode: 1 },
+  {
+    unique: true,
+    name: 'pairStyleCode_unique',
+    collation: { locale: 'en', strength: 2 },
   }
 );
 

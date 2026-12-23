@@ -13,16 +13,48 @@ import ApiError from '../utils/ApiError.js';
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * Reject a pair style code that is already stored, ignoring case.
+ * @param {string} pairStyleCode
+ * @param {string} [excludeId]
+ * @returns {Promise<void>}
+ */
+const assertUniquePairStyleCode = async (pairStyleCode, excludeId) => {
+  const code = String(pairStyleCode || '').trim();
+  if (!code) return;
+  const filter = {
+    pairStyleCode: { $regex: `^\\s*${escapeRegex(code)}\\s*$`, $options: 'i' },
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const existing = await StyleCodePairs.findOne(filter).select('_id pairStyleCode').lean();
+  if (existing) {
+    throw new ApiError(httpStatus.BAD_REQUEST, `Pair style code "${code}" already exists`);
+  }
+};
+
+/**
+ * True when a Mongo duplicate-key error is for pairStyleCode.
+ * @param {Error & { code?: number }} error
+ * @returns {boolean}
+ */
+const isDuplicatePairStyleCodeError = (error) =>
+  error?.code === 11000 && String(error?.message || '').includes('pairStyleCode');
+
+/**
  * Create a style code pairs record.
  * @param {Object} body
  * @returns {Promise<import('../models/styleCodePairs.model.js').default>}
  */
 export const createStyleCodePairs = async (body) => {
-  if (await StyleCodePairs.findOne({ pairStyleCode: body.pairStyleCode })) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'Pair style code already exists');
+  await assertUniquePairStyleCode(body.pairStyleCode);
+  try {
+    const doc = await StyleCodePairs.create({ ...body, pairStyleCode: String(body.pairStyleCode || '').trim() });
+    return doc.populate(['styleCodes', 'bom.rawMaterial']);
+  } catch (error) {
+    if (isDuplicatePairStyleCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Pair style code "${String(body.pairStyleCode).trim()}" already exists`);
+    }
+    throw error;
   }
-  const doc = await StyleCodePairs.create(body);
-  return doc.populate(['styleCodes', 'bom.rawMaterial']);
 };
 
 /**
@@ -82,19 +114,20 @@ export const updateStyleCodePairsById = async (styleCodePairsId, updateBody) => 
     throw new ApiError(httpStatus.NOT_FOUND, 'Style code pairs not found');
   }
 
-  if (
-    updateBody.pairStyleCode &&
-    updateBody.pairStyleCode !== doc.pairStyleCode &&
-    (await StyleCodePairs.findOne({
-      pairStyleCode: updateBody.pairStyleCode,
-      _id: { $ne: styleCodePairsId },
-    }))
-  ) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'Pair style code already exists');
+  if (updateBody.pairStyleCode) {
+    updateBody.pairStyleCode = String(updateBody.pairStyleCode).trim();
+    await assertUniquePairStyleCode(updateBody.pairStyleCode, styleCodePairsId);
   }
 
   Object.assign(doc, updateBody);
-  await doc.save();
+  try {
+    await doc.save();
+  } catch (error) {
+    if (isDuplicatePairStyleCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Pair style code "${doc.pairStyleCode}" already exists`);
+    }
+    throw error;
+  }
   return doc.populate('styleCodes').populate('bom.rawMaterial');
 };
 
@@ -130,6 +163,8 @@ export const bulkImportStyleCodePairs = async (items, batchSize = 50) => {
 
   const startTime = Date.now();
 
+  const seenInFile = new Set();
+
   for (let i = 0; i < items.length; i += batchSize) {
     const batch = items.slice(i, i + batchSize);
     const operations = batch.map(async (item, idx) => {
@@ -137,15 +172,21 @@ export const bulkImportStyleCodePairs = async (items, batchSize = 50) => {
       try {
         const payload = {
           pairStyleCode: item.pairStyleCode?.trim(),
-          eanCode: item.eanCode?.trim(),
-          mrp: Number(item.mrp),
-          pack: Number(item.pack),
+          eanCode: item.eanCode?.trim() || '',
+          mrp: item.mrp === '' || item.mrp === undefined || item.mrp === null ? null : Number(item.mrp),
+          pack: item.pack === '' || item.pack === undefined || item.pack === null ? null : Number(item.pack),
           status: item.status === 'inactive' ? 'inactive' : 'active',
           styleCodes: Array.isArray(item.styleCodes) ? item.styleCodes : [],
         };
 
-        if (!payload.pairStyleCode || !payload.eanCode || Number.isNaN(payload.mrp) || Number.isNaN(payload.pack)) {
-          throw new Error('pairStyleCode, eanCode, mrp, and pack are required');
+        if (!payload.pairStyleCode) {
+          throw new Error('pairStyleCode is required');
+        }
+        if (payload.mrp !== null && Number.isNaN(payload.mrp)) {
+          throw new Error('mrp must be a number');
+        }
+        if (payload.pack !== null && Number.isNaN(payload.pack)) {
+          throw new Error('pack must be a number');
         }
 
         // Only touch BOM when the import row explicitly includes it — avoid wiping on upsert.
@@ -186,15 +227,23 @@ export const bulkImportStyleCodePairs = async (items, batchSize = 50) => {
           }
         }
 
-        const existing = await StyleCodePairs.findOne({ pairStyleCode: payload.pairStyleCode }).lean();
-        if (existing) {
-          await StyleCodePairs.updateOne({ _id: existing._id }, { $set: payload });
-          results.updated += 1;
-        } else {
-          if (!hasBomField) payload.bom = [];
-          await StyleCodePairs.create(payload);
-          results.created += 1;
+        const key = payload.pairStyleCode.toLowerCase();
+        if (seenInFile.has(key)) {
+          throw new Error(`Pair style code "${payload.pairStyleCode}" is repeated in this import`);
         }
+        seenInFile.add(key);
+
+        await assertUniquePairStyleCode(payload.pairStyleCode);
+        if (!hasBomField) payload.bom = [];
+        try {
+          await StyleCodePairs.create(payload);
+        } catch (error) {
+          if (isDuplicatePairStyleCodeError(error)) {
+            throw new Error(`Pair style code "${payload.pairStyleCode}" already exists`);
+          }
+          throw error;
+        }
+        results.created += 1;
       } catch (error) {
         results.failed += 1;
         results.errors.push({

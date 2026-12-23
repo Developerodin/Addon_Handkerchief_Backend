@@ -3,8 +3,8 @@ import { objectId } from './custom.validation.js';
 
 const baseFields = {
   styleCode: Joi.string().trim().required(),
-  eanCode: Joi.string().trim().required(),
-  mrp: Joi.number().required().min(0),
+  eanCode: Joi.string().trim().allow(''),
+  mrp: Joi.number().min(0).allow(null, ''),
   brand: Joi.string().trim().allow(''),
   pack: Joi.string().trim().allow(''),
   bundleQty: Joi.number().integer().min(1),
@@ -45,8 +45,8 @@ const updateStyleCode = {
   body: Joi.object()
     .keys({
       styleCode: Joi.string().trim(),
-      eanCode: Joi.string().trim(),
-      mrp: Joi.number().min(0),
+      eanCode: Joi.string().trim().allow(''),
+      mrp: Joi.number().min(0).allow(null, ''),
       brand: Joi.string().trim().allow(''),
       pack: Joi.string().trim().allow(''),
       bundleQty: Joi.number().integer().min(1),
@@ -70,8 +70,8 @@ const bulkImportStyleCodes = {
       .items(
         Joi.object().keys({
           styleCode: Joi.string().trim().required(),
-          eanCode: Joi.string().trim().required(),
-          mrp: Joi.number().required().min(0),
+          eanCode: Joi.string().trim().allow(''),
+          mrp: Joi.number().min(0).allow(null, ''),
           brand: Joi.string().trim().allow(''),
           pack: Joi.string().trim().allow(''),
           bundleQty: Joi.number().integer().min(1),

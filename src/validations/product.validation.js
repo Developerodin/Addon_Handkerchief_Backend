@@ -25,21 +25,32 @@ const packagingBomItem = Joi.object().keys({
   bomLineId: Joi.string().allow(''),
 });
 
+const itemStyleSort = Joi.object().keys({
+  styleCode: Joi.string().custom(objectId),
+  styleCodeId: Joi.string().custom(objectId),
+  sortNo: Joi.number().integer().min(1).allow(null, ''),
+});
+
 const createProduct = {
   body: Joi.object().keys({
-    name: Joi.string(),
+    name: Joi.string().trim().allow('', null).optional().default(''),
     softwareCode: Joi.string().allow(''),
     internalCode: Joi.string().allow(''),
     articleName: Joi.string().allow(''),
     vendorCode: Joi.string().allow(''),
     vendorName: Joi.string().allow(''),
     piecesPerCut: Joi.number().valid(3, 4),
-    factoryCode: Joi.string().allow(''),
+    factoryCode: Joi.string().trim().allow('', null).optional().default(''),
     knittingCode: Joi.string().optional().allow('').default(''),
-    materialCode: Joi.string().optional().allow('').default(''),
+    materialCode: Joi.string().trim().min(1).required().messages({
+      'any.required': 'Material Code is required',
+      'string.empty': 'Material Code is required',
+      'string.min': 'Material Code is required',
+    }),
     hsnCode: Joi.string().allow(''),
     gst: Joi.string().allow(''),
     styleCodes: Joi.array().items(Joi.string().custom(objectId)),
+    styleCodeSorts: Joi.array().items(itemStyleSort),
     productionType: productionType.default('normal'),
     description: Joi.string().allow(''),
     category: Joi.string().custom(objectId),
@@ -94,19 +105,24 @@ const updateProduct = {
   }),
   body: Joi.object()
     .keys({
-      name: Joi.string(),
+      name: Joi.string().trim().allow('', null).optional(),
       softwareCode: Joi.string().allow(''),
       internalCode: Joi.string().allow(''),
       articleName: Joi.string().allow(''),
       vendorCode: Joi.string().allow(''),
       vendorName: Joi.string().allow(''),
       piecesPerCut: Joi.number().valid(3, 4),
-      factoryCode: Joi.string().allow(''),
+      factoryCode: Joi.string().trim().allow('', null).optional(),
       knittingCode: Joi.string().allow(''),
-      materialCode: Joi.string().allow(''),
+      /** When sent on update, Material Code cannot be cleared */
+      materialCode: Joi.string().trim().min(1).optional().messages({
+        'string.empty': 'Material Code is required',
+        'string.min': 'Material Code is required',
+      }),
       hsnCode: Joi.string().allow(''),
       gst: Joi.string().allow(''),
       styleCodes: Joi.array().items(Joi.string().custom(objectId)),
+      styleCodeSorts: Joi.array().items(itemStyleSort),
       productionType,
       description: Joi.string().allow(''),
       category: Joi.string().custom(objectId),
@@ -137,16 +153,17 @@ const bulkImportProducts = {
       .items(
         Joi.object().keys({
           id: Joi.string().custom(objectId).optional(),
-          /** Required only on create — enforced in service when `id` is absent */
-          name: Joi.string().optional().allow(''),
+          name: Joi.string().optional().allow('', null).default(''),
           styleCodes: Joi.array().items(Joi.string().custom(objectId)),
+          styleCodeSorts: Joi.array().items(itemStyleSort),
           internalCode: Joi.string().optional().allow('').default(''),
           articleName: Joi.string().optional().allow(''),
           vendorCode: Joi.string().optional().allow('').default(''),
           vendorName: Joi.string().optional().allow(''),
           piecesPerCut: Joi.number().valid(3, 4).optional(),
-          factoryCode: Joi.string().optional().allow('').default(''),
+          factoryCode: Joi.string().optional().allow('', null),
           knittingCode: Joi.string().optional().allow('').default(''),
+          /** Required on create — enforced in service when `id` is absent */
           materialCode: Joi.string().optional().allow(''),
           hsnCode: Joi.string().optional().allow(''),
           gst: Joi.string().optional().allow(''),
@@ -155,6 +172,12 @@ const bulkImportProducts = {
           softwareCode: Joi.string().optional().allow(''),
           productionType: productionType.optional(),
           rawMaterials: Joi.array().items(packagingBomItem),
+          bom: Joi.array().items(fabricBomItem),
+          processes: Joi.array().items(
+            Joi.object().keys({
+              processId: Joi.string().custom(objectId),
+            })
+          ),
           attributes: Joi.object().pattern(Joi.string(), Joi.string()).optional(),
         })
       )
@@ -171,12 +194,12 @@ const bulkUpsertProducts = {
         Joi.object()
           .keys({
             id: Joi.string().custom(objectId).optional(),
-            name: Joi.string().required(),
+            name: Joi.string().optional().allow('', null).default(''),
             knittingCode: Joi.string().optional().allow(''),
-            factoryCode: Joi.string().optional().allow(''),
+            factoryCode: Joi.string().optional().allow('', null),
             materialCode: Joi.string().optional().allow(''),
             'Knitting Code': Joi.string().optional().allow(''),
-            'Factory Code': Joi.string().optional().allow(''),
+            'Factory Code': Joi.string().optional().allow('', null),
             'Material Code': Joi.string().optional().allow(''),
             Needles: Joi.string().optional().allow(''),
             styleCodeId1: Joi.alternatives().try(Joi.string().custom(objectId), Joi.string()).optional().allow(''),

@@ -8,30 +8,47 @@ import { writeOrderLog } from './orderLog.service.js';
 import { runTransaction, sessionOptions } from '../utils/mongoTransaction.js';
 import { allocateOrderNumber } from './production/orderNumber.js';
 import { createPin } from './versioning/pin.service.js';
+import { itemProcessRoute } from './itemProcessRoutes.js';
 
 const BUNDLE_SIZE = 60;
 
-const NORMAL_FLOORS = [
-  ['Cut', 'vertical-cut'],
-  ['Selvage', 'selvage'],
-  ['Half moon', 'half-moon'],
-  ['Vertical hem', 'vertical-hem'],
-  ['Bundle', 'single-piece-cutting'],
+const PREFIX_FLOORS = [
+  ['Vertical cutting', 'vertical-cut'],
+  ['Selvage cutting', 'selvage'],
+  ['Half moon cutting', 'half-moon'],
+  ['Vertical hemming', 'vertical-hem'],
+  ['Single piece cutting', 'single-piece-cutting'],
   ['Floor checks', 'floor-check'],
-  ['Horizontal hem', 'horizontal-hem'],
+  ['Horizontal hemming', 'horizontal-hem'],
   ['Inline checking', 'inline-check'],
-  ['Thread cut', 'thread-cutting'],
+  ['Thread cutting', 'thread-cutting'],
   ['Final QC', 'final-qc'],
-  ['Iron', 'iron'],
-  ['Final checking', 'final-checking'],
 ];
 
+const TAIL_FLOORS = {
+  normal: [
+    ['Ironing', 'iron'],
+    ['Final checking', 'final-checking'],
+  ],
+  embroidery: [
+    ['Embroidery', 'embroidery'],
+    ['Thread cutting after embroidery', 'embroidery-thread-cut'],
+    ['Ironing', 'iron'],
+    ['Final checking', 'final-checking'],
+  ],
+  sticker: [
+    ['Ironing', 'iron'],
+    ['Sticker', 'sticker'],
+    ['Final checking', 'final-checking'],
+  ],
+};
+
 /**
- * Fixed route used when the item has no processes. Normal stops after iron.
+ * Fixed route used when the item has no processes. Final checking is always last.
  * @param {string} productionType
  */
-const defaultFloors = (productionType) => {
-  const rows = NORMAL_FLOORS.map(([name, floor], index) => ({
+const defaultFloors = (productionType) =>
+  [...PREFIX_FLOORS, ...TAIL_FLOORS[itemProcessRoute(productionType)]].map(([name, floor], index) => ({
     name,
     floor,
     sortOrder: index + 1,
@@ -39,14 +56,6 @@ const defaultFloors = (productionType) => {
     completedQty: 0,
     transferredQty: 0,
   }));
-  if (productionType === 'embroidery') {
-    rows.push({ name: 'Embroidery', floor: 'embroidery', sortOrder: rows.length + 1, receivedQty: 0, completedQty: 0, transferredQty: 0 });
-  }
-  if (productionType === 'sticker') {
-    rows.push({ name: 'Sticker', floor: 'sticker', sortOrder: rows.length + 1, receivedQty: 0, completedQty: 0, transferredQty: 0 });
-  }
-  return rows;
-};
 
 /**
  * Copies the item process list, in sort order, onto the order.
@@ -55,16 +64,16 @@ const defaultFloors = (productionType) => {
 export const snapshotFloors = async (body) => {
   if (!body.itemId) return defaultFloors(body.productionType);
   const product = await Product.findById(body.itemId).populate('processes.processId');
+  // Keep the item's stored sequence. Master sortOrder would put embroidery after ironing.
   const processes = (product?.processes || [])
     .map((row) => row.processId)
-    .filter((process) => process && process.status !== 'inactive')
-    .sort((left, right) => (left.sortOrder || 0) - (right.sortOrder || 0));
-  if (!processes.length) return defaultFloors(body.productionType);
-  return processes.map((process) => ({
+    .filter((process) => process && process.status !== 'inactive');
+  if (!processes.length) return defaultFloors(body.productionType || product?.productionType);
+  return processes.map((process, index) => ({
     processId: String(process.id || process._id),
     name: process.name,
     floor: process.floor || process.name,
-    sortOrder: process.sortOrder || 0,
+    sortOrder: index + 1,
     receivedQty: 0,
     completedQty: 0,
     transferredQty: 0,

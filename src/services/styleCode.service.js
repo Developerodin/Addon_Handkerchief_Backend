@@ -7,15 +7,57 @@ import ApiError from '../utils/ApiError.js';
 const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * Find an existing style code, ignoring case and surrounding spaces.
+ * @param {string} styleCode
+ * @param {string} [excludeId]
+ * @returns {Promise<Object|null>}
+ */
+const findExistingStyleCode = async (styleCode, excludeId) => {
+  const code = String(styleCode || '').trim();
+  if (!code) return null;
+  const filter = {
+    styleCode: { $regex: `^\\s*${escapeRegex(code)}\\s*$`, $options: 'i' },
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  return StyleCode.findOne(filter).select('_id styleCode').lean();
+};
+
+/**
+ * Reject a style code that is already stored.
+ * @param {string} styleCode
+ * @param {string} [excludeId]
+ * @returns {Promise<void>}
+ */
+const assertUniqueStyleCode = async (styleCode, excludeId) => {
+  const existing = await findExistingStyleCode(styleCode, excludeId);
+  if (existing) {
+    throw new ApiError(httpStatus.BAD_REQUEST, `Style code "${String(styleCode).trim()}" already exists`);
+  }
+};
+
+/**
+ * True when a Mongo duplicate-key error is for styleCode.
+ * @param {Error & { code?: number }} error
+ * @returns {boolean}
+ */
+const isDuplicateStyleCodeError = (error) =>
+  error?.code === 11000 && String(error?.message || '').includes('styleCode');
+
+/**
  * Create a style code record
  * @param {Object} body
  * @returns {Promise<StyleCode>}
  */
 export const createStyleCode = async (body) => {
-  if (await StyleCode.findOne({ styleCode: body.styleCode })) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'Style code already exists');
+  await assertUniqueStyleCode(body.styleCode);
+  try {
+    return await StyleCode.create({ ...body, styleCode: String(body.styleCode || '').trim() });
+  } catch (error) {
+    if (isDuplicateStyleCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Style code "${String(body.styleCode).trim()}" already exists`);
+    }
+    throw error;
   }
-  return StyleCode.create(body);
 };
 
 /**
@@ -79,16 +121,19 @@ export const updateStyleCodeById = async (styleCodeId, updateBody) => {
     throw new ApiError(httpStatus.NOT_FOUND, 'Style code not found');
   }
 
-  if (
-    updateBody.styleCode &&
-    updateBody.styleCode !== styleCode.styleCode &&
-    (await StyleCode.findOne({ styleCode: updateBody.styleCode, _id: { $ne: styleCodeId } }))
-  ) {
-    throw new ApiError(httpStatus.BAD_REQUEST, 'Style code already exists');
+  if (updateBody.styleCode) {
+    updateBody.styleCode = String(updateBody.styleCode).trim();
+    await assertUniqueStyleCode(updateBody.styleCode, styleCodeId);
   }
-
   Object.assign(styleCode, updateBody);
-  await styleCode.save();
+  try {
+    await styleCode.save();
+  } catch (error) {
+    if (isDuplicateStyleCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Style code "${styleCode.styleCode}" already exists`);
+    }
+    throw error;
+  }
   return styleCode;
 };
 
@@ -107,7 +152,7 @@ export const deleteStyleCodeById = async (styleCodeId) => {
 };
 
 /**
- * Bulk import style codes (create or update by styleCode)
+ * Bulk import style codes. Existing or repeated style codes are rejected.
  * @param {Array} styleCodes
  * @param {number} batchSize
  * @returns {Promise<Object>}
@@ -128,6 +173,8 @@ export const bulkImportStyleCodes = async (styleCodes, batchSize = 50) => {
     throw new ApiError(httpStatus.BAD_REQUEST, 'styleCodes array is required');
   }
 
+  const seenInFile = new Set();
+
   for (let i = 0; i < styleCodes.length; i += batchSize) {
     const batch = styleCodes.slice(i, i + batchSize);
     const operations = batch.map(async (item, idx) => {
@@ -135,25 +182,36 @@ export const bulkImportStyleCodes = async (styleCodes, batchSize = 50) => {
       try {
         const payload = {
           styleCode: item.styleCode?.trim(),
-          eanCode: item.eanCode?.trim(),
-          mrp: Number(item.mrp),
+          eanCode: item.eanCode?.trim() || '',
+          mrp: item.mrp === '' || item.mrp === undefined || item.mrp === null ? null : Number(item.mrp),
           brand: item.brand?.trim() || undefined,
           pack: item.pack?.trim() || undefined,
           status: item.status === 'inactive' ? 'inactive' : 'active',
         };
 
-        if (!payload.styleCode || !payload.eanCode || Number.isNaN(payload.mrp)) {
-          throw new Error('styleCode, eanCode, and mrp are required');
+        if (!payload.styleCode) {
+          throw new Error('styleCode is required');
+        }
+        if (payload.mrp !== null && Number.isNaN(payload.mrp)) {
+          throw new Error('mrp must be a number');
         }
 
-        const existing = await StyleCode.findOne({ styleCode: payload.styleCode }).lean();
-        if (existing) {
-          await StyleCode.updateOne({ _id: existing._id }, { $set: payload });
-          results.updated += 1;
-        } else {
-          await StyleCode.create(payload);
-          results.created += 1;
+        const key = payload.styleCode.toLowerCase();
+        if (seenInFile.has(key)) {
+          throw new Error(`Style code "${payload.styleCode}" is repeated in this import`);
         }
+        seenInFile.add(key);
+
+        await assertUniqueStyleCode(payload.styleCode);
+        try {
+          await StyleCode.create(payload);
+        } catch (error) {
+          if (isDuplicateStyleCodeError(error)) {
+            throw new Error(`Style code "${payload.styleCode}" already exists`);
+          }
+          throw error;
+        }
+        results.created += 1;
       } catch (error) {
         results.failed += 1;
         results.errors.push({
@@ -204,15 +262,18 @@ export const bulkSyncStyleCodes = async (styleCodes, batchSize = 50) => {
       try {
         const payload = {
           styleCode: item.styleCode?.trim(),
-          eanCode: item.eanCode?.trim(),
-          mrp: Number(item.mrp),
+          eanCode: item.eanCode?.trim() || '',
+          mrp: item.mrp === '' || item.mrp === undefined || item.mrp === null ? null : Number(item.mrp),
           brand: item.brand?.trim() || undefined,
           pack: item.pack?.trim() || undefined,
           status: item.status === 'inactive' ? 'inactive' : 'active',
         };
 
-        if (!payload.styleCode || !payload.eanCode || Number.isNaN(payload.mrp)) {
-          throw new Error('styleCode, eanCode, and mrp are required');
+        if (!payload.styleCode) {
+          throw new Error('styleCode is required');
+        }
+        if (payload.mrp !== null && Number.isNaN(payload.mrp)) {
+          throw new Error('mrp must be a number');
         }
 
         const existing = await StyleCode.findOne({ styleCode: payload.styleCode }).lean();

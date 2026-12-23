@@ -173,6 +173,7 @@ async function main() {
     method: 'POST',
     body: {
       name: productName,
+      materialCode: `MAT-${suffix()}`,
       softwareCode: `SW-${suffix()}`,
       category: categoryId,
       productionType: 'internal',

@@ -144,6 +144,14 @@ async function applyFinalQcPass(bundle, passGoodQty, user, session) {
     bundle.process = 'final-qc';
     bundle.finalGood = passGoodQty;
     if (passGoodQty !== bundle.qty) bundle.qty = passGoodQty;
+    const orderQuery = ProductionOrder.findById(bundle.orderId).select('productionType');
+    if (session) orderQuery.session(session);
+    const order = await orderQuery.lean();
+    // Embroidery items embroider before ironing.
+    if (order?.productionType === 'embroidery') {
+      bundle.process = 'broken';
+      bundle.route = 'embroidery';
+    }
   } else {
     bundle.process = 'final-qc-defect';
     bundle.finalGood = 0;

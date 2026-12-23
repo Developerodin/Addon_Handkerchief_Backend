@@ -4,7 +4,13 @@ import { PieceBundle } from '../../models/production.model.js';
 import { boardFor, bundleCodes, bundleContainer, loadBundles, logBundles } from './bundleFloor.js';
 import { txnEntityUpdate } from './floorTxn.js';
 
-const waiting = { closed: true, process: 'final-qc', finalGood: { $gt: 0 }, rackCode: { $nin: ['', null] } };
+const waiting = {
+  closed: true,
+  process: 'final-qc',
+  route: { $ne: 'embroidery' },
+  finalGood: { $gt: 0 },
+  rackCode: { $nin: ['', null] },
+};
 
 /**
  * Good bundles still on a rack, ready for a ground-floor container.
@@ -33,7 +39,7 @@ export const placeToGround = async (body, _params, user) => {
   const bundles = await loadBundles(codes);
   for (const bundle of bundles) {
     if (bundle.process === 'in-container') throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is already in a container');
-    if (bundle.process !== 'final-qc' || !(bundle.finalGood > 0) || !bundle.rackCode) {
+    if (bundle.process !== 'final-qc' || bundle.route === 'embroidery' || !(bundle.finalGood > 0) || !bundle.rackCode) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'This bundle is not ready for the ground floor');
     }
   }

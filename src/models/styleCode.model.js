@@ -7,17 +7,18 @@ const styleCodeSchema = mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      unique: true,
     },
     eanCode: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
+      default: '',
     },
     mrp: {
       type: Number,
-      required: true,
+      required: false,
       min: 0,
+      default: null,
     },
     brand: {
       type: String,
@@ -65,6 +66,15 @@ const styleCodeSchema = mongoose.Schema(
   },
   {
     timestamps: true,
+  }
+);
+
+styleCodeSchema.index(
+  { styleCode: 1 },
+  {
+    unique: true,
+    name: 'styleCode_unique',
+    collation: { locale: 'en', strength: 2 },
   }
 );
 

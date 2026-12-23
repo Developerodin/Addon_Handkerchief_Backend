@@ -445,29 +445,33 @@ async function finalQcIronNormal(bundleBarcode, { long = 0 } = {}) {
   return res.data?.[0] || res.data;
 }
 
-async function embroideryAfterIron(bundleBarcode) {
+/**
+ * Embroidery route after final QC: embroidery, then thread cutting after embroidery.
+ * @param {string} bundleBarcode
+ */
+async function embroideryAfterFinalQc(bundleBarcode) {
   let res = await request('POST', '/production/embroidery/start', {
     bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_B,
+    rackCode: RACK_BUNDLE_A,
     machineBarcode: MACHINE,
   });
   expectStatus(res, 200, 'embroidery start');
   res = await request('POST', '/production/embroidery/place', {
     bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_A,
+    rackCode: RACK_BUNDLE_B,
     threadQuantity: 2,
   });
   expectStatus(res, 200, 'embroidery place');
 
   res = await request('POST', '/production/embroidery-thread-cut/start', {
     bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_A,
+    rackCode: RACK_BUNDLE_B,
     machineBarcode: MACHINE,
   });
   expectStatus(res, 200, 'embroidery-thread-cut start');
   res = await request('POST', '/production/embroidery-thread-cut/place', {
     bundleBarcodes: [bundleBarcode],
-    rackCode: RACK_BUNDLE_B,
+    rackCode: RACK_BUNDLE_A,
   });
   expectStatus(res, 200, 'embroidery-thread-cut place');
 }
@@ -600,12 +604,35 @@ async function run() {
     const { order, rollBarcode } = await createReleasedOrder('HK-D-EMB-01', BUNDLE_SIZE, 'E2E embroidery');
     const orderId = String(order.id);
     const { bundleBarcode } = await walkPieceToBundle(orderId, rollBarcode);
-    await finalQcIronNormal(bundleBarcode);
-    const afterIron = await PieceBundle.findOne({ barcode: bundleBarcode });
-    if (afterIron?.route !== 'embroidery' || afterIron?.process !== 'broken') {
-      throw new Error(`After iron expected broken/embroidery, got ${afterIron?.process}/${afterIron?.route}`);
+    const qc = await request('POST', '/quality/final-qc', {
+      bundleBarcode,
+      long: 0,
+      hemming: 0,
+      sporting: 0,
+      viving: 0,
+      rejection: 0,
+    });
+    expectStatus(qc, 200, 'final-qc embroidery');
+    const afterQc = await PieceBundle.findOne({ barcode: bundleBarcode });
+    if (afterQc?.route !== 'embroidery' || afterQc?.process !== 'broken') {
+      throw new Error(`After final QC expected broken/embroidery, got ${afterQc?.process}/${afterQc?.route}`);
     }
-    await embroideryAfterIron(bundleBarcode);
+    await embroideryAfterFinalQc(bundleBarcode);
+    const ironStart = await request('POST', '/production/iron/start', {
+      bundleBarcodes: [bundleBarcode],
+      rackCode: RACK_BUNDLE_A,
+      machineBarcode: MACHINE,
+    });
+    expectStatus(ironStart, 200, 'embroidery iron start');
+    const ironPlace = await request('POST', '/production/iron/place', {
+      bundleBarcodes: [bundleBarcode],
+      rackCode: RACK_BUNDLE_B,
+    });
+    expectStatus(ironPlace, 200, 'embroidery iron place');
+    const afterIron = await PieceBundle.findOne({ barcode: bundleBarcode });
+    if (afterIron?.process !== 'iron-after') {
+      throw new Error(`After embroidery iron expected iron-after, got ${afterIron?.process}/${afterIron?.route}`);
+    }
     await finalChecking(bundleBarcode, BUNDLE_SIZE, 0);
     const orderRow = await getOrder(orderId);
     if (orderRow.status !== 'closed') throw new Error(`Embroidery order not closed: ${orderRow.status}`);

@@ -4,6 +4,8 @@ import Product from '../models/product.model.js';
 import StyleCode from '../models/styleCode.model.js';
 import ApiError from '../utils/ApiError.js';
 import { publishItemDefinition } from './catalogPublish.service.js';
+import { loadProcessMasters, resolveItemProcesses } from './itemProcessRoutes.js';
+import { resolveItemStyleSorts, styleSortsFromExcel } from './itemStyleSort.service.js';
 
 const MATERIAL_ROLES = new Set(['sewing-thread', 'embroidery-thread', 'packing']);
 
@@ -173,7 +175,7 @@ const STANDARD_PRODUCT_KEYS = new Set([
   'Factory Code', 'Knitting Code', 'Material Code', 'Article Name', 'Vendor Code', 'Vendor Name',
   'HSN Code', 'GST', 'Pieces per Cut', 'Production Type',
   'factory_code', 'knitting_code', 'material_code',
-  'styleCodes', 'styleCodeId1', 'styleCodeId2', 'styleCodeId3', 'styleCodeId4', 'styleCodeId5',
+  'styleCodes', 'styleCodeSorts', 'styleCodeId1', 'styleCodeId2', 'styleCodeId3', 'styleCodeId4', 'styleCodeId5',
   'styleCodeId6', 'styleCodeId7', 'styleCodeId8', 'styleCodeId9', 'styleCodeId10',
   'description', 'category', 'image', 'attributes', 'bom', 'processes', 'rawMaterials',
   'productionType', 'status',
@@ -182,10 +184,17 @@ const STANDARD_PRODUCT_KEYS = new Set([
 const collectStyleCodeIdsForExcel = (productData) => {
   const ids = [];
   if (Array.isArray(productData.styleCodes)) productData.styleCodes.forEach((id) => ids.push(id));
-  for (let n = 1; n <= 10; n++) {
-    const val = productData[`styleCodeId${n}`];
-    if (val !== undefined && val !== null && String(val).trim() !== '') ids.push(val);
-  }
+  Object.keys(productData || {})
+    .map((key) => {
+      const match = key.match(/^styleCodeId(\d+)$/i);
+      return match ? Number(match[1]) : 0;
+    })
+    .filter((n) => n > 0)
+    .sort((a, b) => a - b)
+    .forEach((n) => {
+      const val = productData[`styleCodeId${n}`];
+      if (val !== undefined && val !== null && String(val).trim() !== '') ids.push(val);
+    });
   return normalizeStyleCodeIdsForExcel(ids);
 };
 
@@ -213,6 +222,89 @@ const readMaterialCode = (productData) => {
   return normalizeExcelValue(direct);
 };
 
+/**
+ * Normalizes an optional product name. Blank values are stored as an empty string.
+ * @param {unknown} value
+ * @returns {string}
+ */
+const normalizeOptionalName = (value) => (value == null ? '' : String(value).trim());
+
+/**
+ * Normalizes an optional factory code. Blank values are stored as an empty string.
+ * @param {unknown} value
+ * @returns {string}
+ */
+const normalizeOptionalFactoryCode = (value) => (value == null ? '' : String(value).trim());
+
+/**
+ * Requires a non-empty material code.
+ * @param {unknown} value
+ * @returns {string} Trimmed material code
+ */
+const requireMaterialCode = (value) => {
+  const materialCode = value == null ? '' : String(value).trim();
+  if (!materialCode) {
+    throw new ApiError(httpStatus.BAD_REQUEST, 'Material Code is required');
+  }
+  return materialCode;
+};
+
+/**
+ * Escapes a material code for use in a regular expression.
+ * @param {string} value
+ * @returns {string}
+ */
+const escapeMaterialCode = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Rejects a material code that already belongs to another item.
+ * Comparison is case-insensitive.
+ * @param {string} materialCode
+ * @param {string} [excludeId] - Item id that is allowed to keep this code
+ * @returns {Promise<void>}
+ */
+const assertUniqueMaterialCode = async (materialCode, excludeId) => {
+  const code = materialCode == null ? '' : String(materialCode).trim();
+  if (!code) return;
+  const filter = {
+    materialCode: { $regex: `^\\s*${escapeMaterialCode(code)}\\s*$`, $options: 'i' },
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  const existing = await Product.findOne(filter).select('_id materialCode').lean();
+  if (existing) {
+    throw new ApiError(httpStatus.BAD_REQUEST, `Material Code "${code}" already exists`);
+  }
+};
+
+/**
+ * True when a Mongo duplicate-key error is for materialCode.
+ * @param {Error & { code?: number }} error
+ * @returns {boolean}
+ */
+const isDuplicateMaterialCodeError = (error) =>
+  error?.code === 11000 && String(error?.message || '').includes('materialCode');
+
+/**
+ * Rejects repeated material codes inside one bulk request.
+ * @param {Array<Object>} products
+ * @returns {Map<number, string>} Row index -> error message
+ */
+const duplicateMaterialCodesInRequest = (products) => {
+  const seen = new Map();
+  const errors = new Map();
+  products.forEach((product, index) => {
+    const code = readMaterialCode(product);
+    if (!code) return;
+    const key = code.toLowerCase();
+    if (seen.has(key)) {
+      errors.set(index, `Material Code "${code}" is repeated in this import`);
+    } else {
+      seen.set(key, index);
+    }
+  });
+  return errors;
+};
+
 const getNeedlesValue = (productData) => {
   const v = productData[NEEDLES_KEY] ?? productData.attributes?.[NEEDLES_KEY];
   if (v !== undefined && v !== null && String(v).trim() !== '') return normalizeExcelValue(v);
@@ -232,17 +324,27 @@ const collectAttributesForExcel = (productData) => {
   const needlesVal = getNeedlesValue(productData);
   if (needlesVal !== null) attrs[NEEDLES_KEY] = needlesVal;
   Object.entries(productData).forEach(([k, v]) => {
-    if (!STANDARD_PRODUCT_KEYS.has(k) && k !== NEEDLES_KEY && v !== undefined && v !== null && String(v).trim() !== '') {
+    if (!STANDARD_PRODUCT_KEYS.has(k) && !/^styleCode(Id|Sort)\d+$/i.test(k) && k !== NEEDLES_KEY && v !== undefined && v !== null && String(v).trim() !== '') {
       attrs[String(k).trim()] = String(v).trim();
     }
   });
   return attrs;
 };
 
-const ensureValidStyleCodes = async (styleCodeIds) => {
+/**
+ * Order this item's style-code ids by that item's own sort numbers.
+ * @param {Array} styleCodeIds
+ * @param {Array} requestedSorts
+ * @param {Array} existingSorts
+ * @returns {{ styleCodes: string[], styleCodeSorts: Array }}
+ */
+const orderItemStyleCodes = (styleCodeIds, requestedSorts, existingSorts) =>
+  resolveItemStyleSorts(styleCodeIds, requestedSorts, existingSorts);
+
+const ensureValidStyleCodes = async (styleCodeIds, requestedSorts = [], existingSorts = []) => {
   const normalizedIds = normalizeStyleCodeIds(styleCodeIds);
   if (normalizedIds.length === 0) {
-    return [];
+    return { styleCodes: [], styleCodeSorts: [] };
   }
 
   const invalidId = normalizedIds.find((id) => !mongoose.Types.ObjectId.isValid(id));
@@ -255,7 +357,7 @@ const ensureValidStyleCodes = async (styleCodeIds) => {
     throw new ApiError(httpStatus.BAD_REQUEST, 'One or more style codes do not exist');
   }
 
-  return normalizedIds;
+  return orderItemStyleCodes(normalizedIds, requestedSorts, existingSorts);
 };
 
 /**
@@ -271,14 +373,19 @@ export const createProduct = async (productBody) => {
   if (softwareCode && (await Product.findOne({ softwareCode }))) {
     throw new ApiError(httpStatus.BAD_REQUEST, 'Software code already taken');
   }
-  const styleCodes = await ensureValidStyleCodes(productBody.styleCodes);
+  const itemStyles = await ensureValidStyleCodes(productBody.styleCodes, productBody.styleCodeSorts);
   const piecesPerCut = normalizePiecesPerCut(productBody.piecesPerCut);
+  const materialCode = requireMaterialCode(readMaterialCode(productBody) ?? productBody.materialCode);
+  await assertUniqueMaterialCode(materialCode);
   const payload = {
     ...productBody,
-    styleCodes,
+    styleCodes: itemStyles.styleCodes,
+    styleCodeSorts: itemStyles.styleCodeSorts,
     productionType: normalizeProductionType(productBody.productionType),
+    name: normalizeOptionalName(productBody.name),
     vendorName: productBody.vendorName != null ? String(productBody.vendorName).trim() : '',
-    materialCode: productBody.materialCode != null ? String(productBody.materialCode).trim() : '',
+    factoryCode: normalizeOptionalFactoryCode(productBody.factoryCode),
+    materialCode,
     ...(piecesPerCut !== undefined ? { piecesPerCut } : {}),
   };
   // Blank softwareCode must be omitted — the unique index treats ""/null as a real key.
@@ -290,12 +397,21 @@ export const createProduct = async (productBody) => {
   if (Array.isArray(productBody.rawMaterials)) {
     payload.rawMaterials = mapRawMaterialItems(productBody.rawMaterials);
   }
+  payload.processes = resolveItemProcesses({
+    masters: await loadProcessMasters(),
+    productionType: payload.productionType,
+    incoming: productBody.processes,
+    isCreate: true,
+  });
   let created;
   try {
     created = await Product.create(payload);
   } catch (error) {
     if (error?.code === 11000 && String(error?.message || '').includes('softwareCode')) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Software code already taken');
+    }
+    if (isDuplicateMaterialCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Material Code "${materialCode}" already exists`);
     }
     throw error;
   }
@@ -563,11 +679,14 @@ export const updateProductById = async (productId, updateBody) => {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Software code already taken');
     }
   }
-  let styleCodes;
+  let itemStyles;
   if (updateBody.styleCodes) {
-    styleCodes = await ensureValidStyleCodes(updateBody.styleCodes);
+    itemStyles = await ensureValidStyleCodes(updateBody.styleCodes, updateBody.styleCodeSorts, product.styleCodeSorts);
   }
-  const updatePayload = { ...updateBody, ...(styleCodes ? { styleCodes } : {}) };
+  const updatePayload = {
+    ...updateBody,
+    ...(itemStyles ? { styleCodes: itemStyles.styleCodes, styleCodeSorts: itemStyles.styleCodeSorts } : {}),
+  };
   if (updatePayload.softwareCode !== undefined) {
     const softwareCode =
       updatePayload.softwareCode != null && String(updatePayload.softwareCode).trim()
@@ -583,15 +702,31 @@ export const updateProductById = async (productId, updateBody) => {
   if (updatePayload.productionType !== undefined) {
     updatePayload.productionType = normalizeProductionType(updatePayload.productionType);
   }
+  const nextProcesses = resolveItemProcesses({
+    masters: await loadProcessMasters(),
+    productionType: updatePayload.productionType !== undefined ? updatePayload.productionType : product.productionType,
+    incoming: updatePayload.processes,
+    existing: product.processes,
+    previousType: product.productionType,
+    isCreate: false,
+  });
+  if (nextProcesses) updatePayload.processes = nextProcesses;
   if (updatePayload.piecesPerCut !== undefined) {
     const piecesPerCut = normalizePiecesPerCut(updatePayload.piecesPerCut);
     if (piecesPerCut !== undefined) updatePayload.piecesPerCut = piecesPerCut;
+  }
+  if (updatePayload.name !== undefined) {
+    updatePayload.name = normalizeOptionalName(updatePayload.name);
+  }
+  if (updatePayload.factoryCode !== undefined) {
+    updatePayload.factoryCode = normalizeOptionalFactoryCode(updatePayload.factoryCode);
   }
   if (updatePayload.vendorName !== undefined) {
     updatePayload.vendorName = String(updatePayload.vendorName).trim();
   }
   if (updatePayload.materialCode !== undefined) {
-    updatePayload.materialCode = String(updatePayload.materialCode).trim();
+    updatePayload.materialCode = requireMaterialCode(updatePayload.materialCode);
+    await assertUniqueMaterialCode(updatePayload.materialCode, product._id);
   }
   if (Array.isArray(updatePayload.bom)) {
     updatePayload.bom = mapBomItems(updatePayload.bom);
@@ -625,6 +760,9 @@ export const updateProductById = async (productId, updateBody) => {
   } catch (error) {
     if (error?.code === 11000 && String(error?.message || '').includes('softwareCode')) {
       throw new ApiError(httpStatus.BAD_REQUEST, 'Software code already taken');
+    }
+    if (isDuplicateMaterialCodeError(error)) {
+      throw new ApiError(httpStatus.BAD_REQUEST, `Material Code "${product.materialCode}" already exists`);
     }
     throw error;
   }
@@ -701,6 +839,9 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
       console.warn(`Large bulk import detected: ${estimatedMemoryMB.toFixed(2)} MB estimated memory usage`);
     }
 
+    const repeatedMaterialCodes = duplicateMaterialCodesInRequest(products);
+    const processMasters = await loadProcessMasters();
+
     // Process products in batches
     for (let i = 0; i < products.length; i += batchSize) {
       const batch = products.slice(i, i + batchSize);
@@ -712,19 +853,29 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
           const globalIndex = i + batchIndex;
           
           try {
+            if (repeatedMaterialCodes.has(globalIndex)) {
+              throw new Error(repeatedMaterialCodes.get(globalIndex));
+            }
             const hasId = productData.id && productData.id.trim() !== '';
             console.log(`[bulkImport] Row ${globalIndex + 1}: hasId=${hasId} id=${productData.id || 'n/a'} name="${productData.name || ''}" keys=${Object.keys(productData).filter((k) => productData[k] !== undefined && productData[k] !== '').join(', ')}`);
 
-            const normalizedStyleCodes = (() => {
+            const collectedStyleCodes = (() => {
               const fromExcel = collectStyleCodeIdsForExcel(productData);
               return fromExcel.length > 0 ? fromExcel : normalizeStyleCodeIds(productData.styleCodes);
             })();
-            if (normalizedStyleCodes.length > 0) {
-              const missingStyleCode = normalizedStyleCodes.find((id) => !existingStyleCodeIdSet.has(String(id)));
+            if (collectedStyleCodes.length > 0) {
+              const missingStyleCode = collectedStyleCodes.find((id) => !existingStyleCodeIdSet.has(String(id)));
               if (missingStyleCode) {
                 throw new Error(`Style code not found: ${missingStyleCode}`);
               }
             }
+            const existingForStyles = hasId ? await Product.findById(productData.id).select('styleCodeSorts').lean() : null;
+            const itemStyles = orderItemStyleCodes(
+              collectedStyleCodes,
+              styleSortsFromExcel(productData, collectedStyleCodes),
+              existingForStyles?.styleCodeSorts || []
+            );
+            const normalizedStyleCodes = itemStyles.styleCodes;
 
             if (hasId) {
               // UPDATE: only set fields provided in Excel; preserve existing attributes, bom, processes if not provided
@@ -735,8 +886,11 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
 
               const $set = {};
               if (productData.name !== undefined && productData.name !== null && String(productData.name).trim() !== '')
-                $set.name = String(productData.name).trim();
-              if (normalizedStyleCodes.length > 0) $set.styleCodes = normalizedStyleCodes;
+                $set.name = normalizeOptionalName(productData.name);
+              if (normalizedStyleCodes.length > 0) {
+                $set.styleCodes = normalizedStyleCodes;
+                $set.styleCodeSorts = itemStyles.styleCodeSorts;
+              }
               if (productData.internalCode !== undefined) $set.internalCode = productData.internalCode?.trim() ?? '';
               if (productData.articleName !== undefined) $set.articleName = productData.articleName?.trim() ?? '';
               if (productData.vendorCode !== undefined) $set.vendorCode = productData.vendorCode?.trim() ?? '';
@@ -745,10 +899,13 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
                 const piecesPerCut = normalizePiecesPerCut(productData.piecesPerCut);
                 if (piecesPerCut !== undefined) $set.piecesPerCut = piecesPerCut;
               }
-              if (productData.factoryCode !== undefined) $set.factoryCode = productData.factoryCode?.trim() ?? '';
+              if (productData.factoryCode !== undefined) $set.factoryCode = normalizeOptionalFactoryCode(productData.factoryCode);
               if (productData.knittingCode !== undefined) $set.knittingCode = productData.knittingCode?.trim() ?? '';
               const importedMaterialCode = readMaterialCode(productData);
-              if (importedMaterialCode !== null) $set.materialCode = importedMaterialCode;
+              if (importedMaterialCode) {
+                await assertUniqueMaterialCode(importedMaterialCode, productData.id);
+                $set.materialCode = importedMaterialCode;
+              }
               if (productData.hsnCode !== undefined) $set.hsnCode = productData.hsnCode?.trim() ?? '';
               if (productData.gst !== undefined) $set.gst = productData.gst?.trim() ?? '';
               if (productData.description !== undefined) $set.description = productData.description?.trim() ?? '';
@@ -772,17 +929,25 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
                 const bomMapped = mapBomItems(productData.bom);
                 if (bomMapped.length > 0) $set.bom = bomMapped;
               }
-              if (Array.isArray(productData.processes) && productData.processes.length > 0) {
-                const processesMapped = productData.processes
-                  .map((item) => {
-                    const processId = item?.processId || item?.process || item?._id || item?.id;
-                    const normalizedId = processId ? String(processId).trim() : '';
-                    if (!normalizedId || !mongoose.Types.ObjectId.isValid(normalizedId)) return null;
-                    return { processId: normalizedId };
-                  })
-                  .filter(Boolean);
-                if (processesMapped.length > 0) $set.processes = processesMapped;
-              }
+              const importedProcesses = Array.isArray(productData.processes)
+                ? productData.processes
+                    .map((item) => {
+                      const processId = item?.processId || item?.process || item?._id || item?.id;
+                      const normalizedId = processId ? String(processId).trim() : '';
+                      if (!normalizedId || !mongoose.Types.ObjectId.isValid(normalizedId)) return null;
+                      return { processId: normalizedId };
+                    })
+                    .filter(Boolean)
+                : undefined;
+              const nextImportedProcesses = resolveItemProcesses({
+                masters: processMasters,
+                productionType: $set.productionType || existingProduct.productionType,
+                incoming: importedProcesses,
+                existing: existingProduct.processes,
+                previousType: existingProduct.productionType,
+                isCreate: false,
+              });
+              if (nextImportedProcesses) $set.processes = nextImportedProcesses;
               if (Array.isArray(productData.rawMaterials)) {
                 $set.rawMaterials = mapRawMaterialItems(productData.rawMaterials);
               }
@@ -802,22 +967,25 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
               }
             } else {
               // CREATE: full document with defaults for bom/processes/attributes
-              const createName = productData.name?.trim();
-              if (!createName) {
-                throw new Error('Name is required for new products');
+              const createName = normalizeOptionalName(productData.name);
+              const createMaterialCode = readMaterialCode(productData) || '';
+              if (!createMaterialCode) {
+                throw new Error('Material Code is required for new products');
               }
+              await assertUniqueMaterialCode(createMaterialCode);
               const piecesPerCut = normalizePiecesPerCut(productData.piecesPerCut);
-              const processedData = {
-                name: createName,
-                styleCodes: normalizedStyleCodes,
+            const processedData = {
+              name: createName,
+              styleCodes: normalizedStyleCodes,
+              styleCodeSorts: itemStyles.styleCodeSorts,
                 internalCode: productData.internalCode?.trim() || '',
                 articleName: productData.articleName?.trim() || '',
                 vendorCode: productData.vendorCode?.trim() || '',
                 vendorName: productData.vendorName != null ? String(productData.vendorName).trim() : '',
                 ...(piecesPerCut !== undefined ? { piecesPerCut } : {}),
-                factoryCode: productData.factoryCode?.trim() || '',
+                factoryCode: normalizeOptionalFactoryCode(productData.factoryCode),
                 knittingCode: productData.knittingCode?.trim() || '',
-                materialCode: readMaterialCode(productData) || '',
+                materialCode: createMaterialCode,
                 hsnCode: productData.hsnCode?.trim() || '',
                 gst: productData.gst?.trim() || '',
                 description: (productData.description != null && String(productData.description).trim() !== '')
@@ -826,16 +994,21 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
                 category: productData.category || null,
                 attributes: collectAttributesForExcel(productData),
                 bom: mapBomItems(productData.bom),
-                processes: Array.isArray(productData.processes) && productData.processes.length > 0
-                  ? productData.processes
-                      .map((item) => {
-                        const processId = item?.processId || item?.process || item?._id || item?.id;
-                        const normalizedId = processId ? String(processId).trim() : '';
-                        if (!normalizedId || !mongoose.Types.ObjectId.isValid(normalizedId)) return null;
-                        return { processId: normalizedId };
-                      })
-                      .filter(Boolean)
-                  : [],
+                processes: resolveItemProcesses({
+                  masters: processMasters,
+                  productionType: normalizeProductionType(productData.productionType),
+                  incoming: Array.isArray(productData.processes)
+                    ? productData.processes
+                        .map((item) => {
+                          const processId = item?.processId || item?.process || item?._id || item?.id;
+                          const normalizedId = processId ? String(processId).trim() : '';
+                          if (!normalizedId || !mongoose.Types.ObjectId.isValid(normalizedId)) return null;
+                          return { processId: normalizedId };
+                        })
+                        .filter(Boolean)
+                    : undefined,
+                  isCreate: true,
+                }),
                 rawMaterials: mapRawMaterialItems(productData.rawMaterials),
                 productionType: normalizeProductionType(productData.productionType),
                 status: 'active',
@@ -857,7 +1030,9 @@ export const bulkImportProducts = async (products, batchSize = 50) => {
             results.errors.push({
               index: globalIndex,
               productName: productData.name || `Product ${globalIndex + 1}`,
-              error: error.message,
+              error: isDuplicateMaterialCodeError(error)
+                ? `Material Code "${readMaterialCode(productData)}" already exists`
+                : error.message,
             });
           }
         });
@@ -934,6 +1109,8 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
       existingStyleCodeIdSet = new Set(existing.map((doc) => String(doc._id)));
     }
     console.log(`[bulkUpsert] Validated ${allStyleCodeIds.length} unique style code IDs`);
+    const repeatedMaterialCodes = duplicateMaterialCodesInRequest(products);
+    const processMasters = await loadProcessMasters();
 
     for (let i = 0; i < products.length; i += batchSize) {
       const batch = products.slice(i, i + batchSize);
@@ -942,12 +1119,26 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
       const batchPromises = batch.map(async (productData, batchIndex) => {
         const globalIndex = i + batchIndex;
         try {
+          if (repeatedMaterialCodes.has(globalIndex)) {
+            throw new Error(repeatedMaterialCodes.get(globalIndex));
+          }
           const hasId = productData.id !== undefined && productData.id !== null && String(productData.id).trim() !== '';
-          const normalizedStyleCodes = collectStyleCodeIdsForExcel(productData);
-          if (normalizedStyleCodes.length > 0) {
-            const missing = normalizedStyleCodes.find((id) => !existingStyleCodeIdSet.has(String(id)));
+          const collectedStyleCodes = collectStyleCodeIdsForExcel(productData);
+          if (collectedStyleCodes.length > 0) {
+            const missing = collectedStyleCodes.find((id) => !existingStyleCodeIdSet.has(String(id)));
             if (missing) throw new Error(`Style code not found: ${missing}`);
           }
+          const existingForStyles = hasId
+            ? await Product.findById(productData.id).select('styleCodeSorts').lean()
+            : readMaterialCode(productData)
+              ? await Product.findOne({ materialCode: readMaterialCode(productData) }).select('styleCodeSorts').lean()
+              : null;
+          const itemStyles = orderItemStyleCodes(
+            collectedStyleCodes,
+            styleSortsFromExcel(productData, collectedStyleCodes),
+            existingForStyles?.styleCodeSorts || []
+          );
+          const normalizedStyleCodes = itemStyles.styleCodes;
 
           const collectedAttributes = collectAttributesForExcel(productData);
           const hasProvidedAttributes = Object.keys(collectedAttributes).length > 0;
@@ -966,8 +1157,14 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
             if (hasKnittingCode) $set.knittingCode = normalizeExcelValue(knittingCodeRaw);
             if (hasFactoryCode) $set.factoryCode = normalizeExcelValue(factoryCodeRaw);
             const upsertMaterialCode = readMaterialCode(productData);
-            if (upsertMaterialCode !== null) $set.materialCode = upsertMaterialCode;
-            if (normalizedStyleCodes.length > 0) $set.styleCodes = normalizedStyleCodes;
+            if (upsertMaterialCode) {
+              await assertUniqueMaterialCode(upsertMaterialCode, productData.id);
+              $set.materialCode = upsertMaterialCode;
+            }
+            if (normalizedStyleCodes.length > 0) {
+              $set.styleCodes = normalizedStyleCodes;
+              $set.styleCodeSorts = itemStyles.styleCodeSorts;
+            }
             if (hasProvidedAttributes) {
               Object.entries(collectedAttributes).forEach(([k, v]) => {
                 $set[`attributes.${k}`] = v;
@@ -976,6 +1173,18 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
                 console.log(`[bulkUpsert] Setting Needles=${collectedAttributes.Needles} for product id=${productData.id}`);
               }
             }
+            if (productData.productionType !== undefined && productData.productionType !== null && String(productData.productionType).trim() !== '') {
+              $set.productionType = normalizeProductionType(productData.productionType);
+            }
+            const upsertProcesses = resolveItemProcesses({
+              masters: processMasters,
+              productionType: $set.productionType || existingProduct.productionType,
+              incoming: Array.isArray(productData.processes) ? productData.processes : undefined,
+              existing: existingProduct.processes,
+              previousType: existingProduct.productionType,
+              isCreate: false,
+            });
+            if (upsertProcesses) $set.processes = upsertProcesses;
             if (Object.keys($set).length === 0) throw new Error('No valid fields to update');
             if ($set.softwareCode && $set.softwareCode !== existingProduct.softwareCode) {
               const dup = await Product.findOne({ softwareCode: $set.softwareCode, _id: { $ne: productData.id } }).lean();
@@ -993,10 +1202,12 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
             });
             console.log(`[bulkUpsert] Updated product id=${productData.id} name="${productData.name || existingProduct.name}"`);
           } else {
-            const name = productData.name?.trim();
-            const description = (productData.description?.trim() ?? productData.name ?? '').trim();
+            const name = normalizeOptionalName(productData.name);
+            const description = (productData.description?.trim() ?? name).trim();
             const category = productData.category || null;
-            if (!name) throw new Error('Name is required for new products');
+            const upsertCreateMaterialCode = readMaterialCode(productData) || '';
+            if (!upsertCreateMaterialCode) throw new Error('Material Code is required for new products');
+            await assertUniqueMaterialCode(upsertCreateMaterialCode);
             if (!category) throw new Error('Category is required for new products');
             let softwareCode = productData.softwareCode?.trim();
             if (!softwareCode) {
@@ -1012,17 +1223,23 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
             const processedData = {
               name,
               styleCodes: normalizedStyleCodes,
+              styleCodeSorts: itemStyles.styleCodeSorts,
               internalCode: productData.internalCode?.trim() ?? '',
               vendorCode: productData.vendorCode?.trim() ?? '',
               factoryCode: factoryCodeVal,
               knittingCode: knittingCodeVal,
-              materialCode: readMaterialCode(productData) || '',
+              materialCode: upsertCreateMaterialCode,
               description,
               category,
               softwareCode,
               attributes: collectedAttributes,
               bom: [],
-              processes: [],
+              processes: resolveItemProcesses({
+                masters: processMasters,
+                productionType: normalizeProductionType(productData.productionType),
+                incoming: Array.isArray(productData.processes) ? productData.processes : undefined,
+                isCreate: true,
+              }),
               rawMaterials: mapRawMaterialItems(productData.rawMaterials),
               productionType: normalizeProductionType(productData.productionType),
               status: 'active',
@@ -1036,10 +1253,13 @@ export const bulkUpsertProducts = async (products, batchSize = 50) => {
             });
             console.log(`[bulkUpsert] Created product name="${name}" softwareCode=${processedData.softwareCode}`);
           }
-        } catch (error) {
-          results.failed++;
-          results.errors.push({ index: globalIndex, productName: productData.name || `Product ${globalIndex + 1}`, error: error.message });
-          console.log(`[bulkUpsert] Failed row ${globalIndex + 1} name="${productData.name || `Product ${globalIndex + 1}`}": ${error.message}`);
+          } catch (error) {
+            const message = isDuplicateMaterialCodeError(error)
+              ? `Material Code "${readMaterialCode(productData)}" already exists`
+              : error.message;
+            results.failed++;
+            results.errors.push({ index: globalIndex, productName: productData.name || `Product ${globalIndex + 1}`, error: message });
+            console.log(`[bulkUpsert] Failed row ${globalIndex + 1} name="${productData.name || `Product ${globalIndex + 1}`}": ${message}`);
         }
       });
       await Promise.all(batchPromises);
